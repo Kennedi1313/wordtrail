@@ -39,7 +39,7 @@ O Supabase é obrigatório: sem ele, o app permanece bloqueado e não executa op
 cp .env.example .env.local
 ```
 
-Reinicie `npm run dev` após alterar o arquivo. Com Supabase configurado, o app pede login Google. Os dados da conta são carregados exclusivamente do servidor; sem conexão ou sessão válida, o app permanece bloqueado e nenhuma alteração é aplicada. Se não houver registros no formato atual, dados no armazenamento legado do Supabase são convertidos para registros independentes. Quando já existem registros atuais, o legado não é mesclado automaticamente; diferenças precisam ser verificadas para evitar recuperar dados apagados.
+Reinicie `npm run dev` após alterar o arquivo. Com Supabase configurado, o app pede login Google. Os dados da conta são carregados exclusivamente do servidor; sem conexão ou sessão válida, o app permanece bloqueado e nenhuma alteração é aplicada. Se houver apenas um snapshot legado, o app pergunta antes de importar porque ele pode conter itens apagados. A escolha é gravada no servidor; nenhum backup é importado automaticamente.
 
 ## Publicar na Vercel
 
@@ -55,7 +55,7 @@ As rotas em `app/api/dictionary/` fazem chamadas server-side ao dicionário, aut
 
 ## Dados e migração
 
-O Supabase guarda os dados por usuário, e o app só considera uma operação concluída depois da confirmação do servidor. Não existe cache local de estado, inicialização offline ou mesclagem automática de dados do navegador. As gravações de estado usam versão por conta; uma gravação concorrente é recusada para impedir sobrescrita silenciosa e exige recarregar os dados atuais.
+O Supabase guarda os dados por usuário, e o app só considera uma operação concluída depois da confirmação do servidor. Não existe cache local de estado, inicialização offline ou mesclagem automática de dados do navegador. As gravações são enviadas ao Supabase no momento da ação e aplicadas em uma transação no servidor. A tela só confirma depois da resposta; falhas aparecem como erro e não deixam fila offline. Duas telas que alterem o mesmo registro seguem a regra de última gravação recebida pelo servidor.
 
 ## APIs externas usadas
 

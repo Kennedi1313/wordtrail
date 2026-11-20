@@ -6,53 +6,38 @@ import { buildStateChanges, recordIdentity, RecordKind } from "@/services/sync-r
 const RECORDS = "wordtrail_records";
 const LEGACY = "wordtrail_user_data";
 type CloudRecord = { kind: RecordKind; record_id: string; data: unknown; updated_at: string };
+export type LegacySnapshot = { state: AppState; settings: UserSettings };
+export type LoadedCloudData = {
+  state: AppState;
+  settings: UserSettings;
+  legacySnapshot?: LegacySnapshot;
+};
 
-export async function loadCloudData(userId: string, attempt = 0) {
+export async function loadCloudData(userId: string): Promise<LoadedCloudData | null> {
   if (!supabase) return null;
-  const { data: versionRow, error: versionError } = await supabase
-    .from("wordtrail_sync_versions")
-    .select("version")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (versionError) throw versionError;
-  const version = Number(versionRow?.version || 0);
   const { data: rows, error } = await supabase.from(RECORDS).select("kind, record_id, data, updated_at").eq("user_id", userId);
   if (error) throw error;
   if (!rows?.length) {
+    const version = await readSyncVersion(userId);
     // An incremented version proves the account has already moved to record-based storage.
     // The legacy snapshot may contain deleted data and must never be imported again.
     if (version > 0) {
-      return { state: structuredClone(DEFAULT_STATE), settings: { dailyGoal: 30, theme: "system" as const }, version };
+      return { state: structuredClone(DEFAULT_STATE), settings: { dailyGoal: 30, theme: "system" as const } };
     }
     const legacy = await supabase.from(LEGACY).select("data").eq("user_id", userId).maybeSingle();
     if (legacy.error) throw legacy.error;
     const old = legacy.data?.data as { state?: AppState; settings?: UserSettings } | null;
     if (!old) {
-      const confirmedVersion = await readSyncVersion(userId);
-      if (confirmedVersion !== version) {
-        if (attempt >= 3) throw new Error("Os dados mudaram em outra sessão. Recarregue a página.");
-        return loadCloudData(userId, attempt + 1);
-      }
-      return { state: structuredClone(DEFAULT_STATE), settings: { dailyGoal: 30, theme: "system" as const }, version };
+      return { state: structuredClone(DEFAULT_STATE), settings: { dailyGoal: 30, theme: "system" as const } };
     }
-    let seededVersion: number;
-    try {
-      seededVersion = await seedCloudData(old.state || DEFAULT_STATE, old.settings || { dailyGoal: 30, theme: "system" }, version);
-    } catch (error) {
-      if ((error as { code?: string })?.code === "40001") {
-        if (attempt >= 3) throw new Error("Os dados mudaram em outra sessão. Recarregue a página.");
-        return loadCloudData(userId, attempt + 1);
-      }
-      throw error;
-    }
-    const migratedState = { ...structuredClone(DEFAULT_STATE), ...(old.state || {}), books: old.state?.books || [] };
-    migratedState.words = mergeWordRecords(
-      (old.state?.words || []).map((word, index) => ({
-        record_id: recordIdentity("word", word, index),
-        data: word,
-      })),
-    );
-    return { state: migratedState, settings: old.settings || { dailyGoal: 30, theme: "system" }, version: seededVersion };
+    return {
+      state: structuredClone(DEFAULT_STATE),
+      settings: { dailyGoal: 30, theme: "system" },
+      legacySnapshot: {
+        state: normalizeLegacyState(old.state),
+        settings: old.settings || { dailyGoal: 30, theme: "system" },
+      },
+    };
   }
   const state = structuredClone(DEFAULT_STATE);
   const settings: UserSettings = { dailyGoal: 30, theme: "system" };
@@ -68,12 +53,34 @@ export async function loadCloudData(userId: string, attempt = 0) {
   state.words = mergeWordRecords(
     wordRows.map((row) => ({ record_id: row.record_id, data: row.data as AppState["words"][number] })),
   );
-  const confirmedVersion = await readSyncVersion(userId);
-  if (confirmedVersion !== version) {
-    if (attempt >= 3) throw new Error("Os dados mudaram em outra sessão. Recarregue a página.");
-    return loadCloudData(userId, attempt + 1);
-  }
-  return { state, settings, version };
+  return { state, settings };
+}
+
+function normalizeLegacyState(state?: AppState): AppState {
+  const normalized = {
+    ...structuredClone(DEFAULT_STATE),
+    ...(state || {}),
+    books: state?.books || [],
+  };
+  normalized.words = mergeWordRecords(
+    (state?.words || []).map((word, index) => ({
+      record_id: recordIdentity("word", word, index),
+      data: word,
+    })),
+  );
+  return normalized;
+}
+
+export async function resolveLegacySnapshot(
+  snapshot: LegacySnapshot | null,
+  importSnapshot: boolean,
+) {
+  const state = importSnapshot && snapshot ? snapshot.state : structuredClone(DEFAULT_STATE);
+  const settings = importSnapshot && snapshot
+    ? snapshot.settings
+    : { dailyGoal: 30, theme: "system" as const };
+  await seedCloudData(state, settings);
+  return { state, settings };
 }
 
 async function readSyncVersion(userId: string) {
@@ -83,7 +90,7 @@ async function readSyncVersion(userId: string) {
   return Number(data?.version || 0);
 }
 
-async function seedCloudData(state: AppState, settings: UserSettings, expectedVersion: number) {
+async function seedCloudData(state: AppState, settings: UserSettings) {
   if (!supabase) throw new Error("O servidor não está disponível.");
   const words = new Map<string, AppState["words"][number]>();
   for (const word of state.words) {
@@ -101,18 +108,14 @@ async function seedCloudData(state: AppState, settings: UserSettings, expectedVe
     ...(state.activeReadingSession ? [{ operation: "upsert", kind: "active_session", record_id: "active", data: state.activeReadingSession }] : []),
     { operation: "upsert", kind: "settings", record_id: "settings", data: settings },
   ];
-  const { data, error } = await supabase.rpc("apply_wordtrail_record_changes", { changes, expected_version: expectedVersion });
+  const { error } = await supabase.rpc("apply_wordtrail_record_changes", { changes });
   if (error) throw error;
-  return Number(data);
 }
 
-export async function persistStateDiff(previous: AppState, next: AppState, previousSettings: UserSettings, nextSettings: UserSettings, expectedVersion: number) {
+export async function persistStateDiff(previous: AppState, next: AppState, previousSettings: UserSettings, nextSettings: UserSettings) {
   if (!supabase) throw new Error("O servidor não está disponível.");
   const changes = buildStateChanges(previous, next, previousSettings, nextSettings);
-  if (!changes.length) return expectedVersion;
-  const { data, error } = await supabase.rpc("apply_wordtrail_record_changes", {
-    changes, expected_version: expectedVersion,
-  });
+  if (!changes.length) return;
+  const { error } = await supabase.rpc("apply_wordtrail_record_changes", { changes });
   if (error) throw error;
-  return Number(data);
 }

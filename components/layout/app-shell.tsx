@@ -13,6 +13,59 @@ import { readingGoalStreak } from "@/services/reading-stats";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { Menu, Settings, X } from "lucide-react";
 
+function LegacySnapshotDialog({
+  busy,
+  error,
+  onChoose,
+}: {
+  busy: boolean;
+  error: string | null;
+  onChoose: (importSnapshot: boolean) => Promise<void>;
+}) {
+  return (
+    <div className="modal-backdrop legacy-snapshot-backdrop" role="presentation">
+      <section
+        className="modal legacy-snapshot-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="legacy-snapshot-title"
+        aria-describedby="legacy-snapshot-description"
+      >
+        <span className="eyebrow">BACKUP ANTIGO</span>
+        <h2 id="legacy-snapshot-title">Encontramos dados antigos</h2>
+        <p id="legacy-snapshot-description" className="modal-note">
+          Esse backup pode conter palavras ou sessões que você apagou. Importe-o
+          só se quiser recuperar todo o conteúdo antigo. Se começar sem ele, o
+          app não vai importar esse backup depois.
+        </p>
+        {error && (
+          <p className="legacy-snapshot-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="legacy-snapshot-actions">
+          <button
+            className="button outline"
+            type="button"
+            disabled={busy}
+            onClick={() => void onChoose(false).catch(() => undefined)}
+          >
+            {busy ? "Salvando decisão…" : "Começar sem importar"}
+          </button>
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => void onChoose(true).catch(() => undefined)}
+          >
+            {busy ? "Importando backup…" : "Importar backup antigo"}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [navigating, setNavigating] = useState(false);
@@ -30,7 +83,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     setNavigating(href.split("?")[0] !== pathname);
   };
   const searchParams = useSearchParams();
-  const { state, settings, ready, syncError, syncPending, userId } = useWordtrail();
+  const {
+    state,
+    settings,
+    ready,
+    syncError,
+    syncPending,
+    userId,
+    legacyDecisionRequired,
+    resolveLegacy,
+  } = useWordtrail();
   const readingDays = hydrated && ready
     ? readingGoalStreak(
         state.readingSessions,
@@ -173,13 +235,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="view-content">{children}</div>
           {syncError && (
             <div className="sync-error" role="alert">
-              Não foi possível salvar no servidor. Nenhuma alteração local foi aplicada.
+              {syncError || "Não foi possível salvar no servidor. Nenhuma alteração local foi aplicada."}
             </div>
           )}
         </div>
       </main>
       {searchParams.get("settings") === "1" && <SettingsModal />}
       <AuthGate />
+      {legacyDecisionRequired && (
+        <LegacySnapshotDialog
+          busy={syncPending}
+          error={syncError}
+          onChoose={resolveLegacy}
+        />
+      )}
       {navigating && (
         <div
           className="navigation-loading"

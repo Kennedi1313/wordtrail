@@ -243,6 +243,8 @@ h3 { font-size: 15px; }
 .settings-button, .icon-button { border-radius: 12px; }
 .mobile-header { box-shadow: 0 1px 0 var(--color-border); }
 .sync-error {
+  display: grid;
+  gap: 10px;
   position: fixed;
   z-index: 18;
   right: 24px;
@@ -256,6 +258,33 @@ h3 { font-size: 15px; }
   box-shadow: var(--shadow-popover);
   font-size: 12px;
   font-weight: 700;
+}
+.legacy-snapshot-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: clamp(22px, 5vw, 36px);
+}
+.legacy-snapshot-dialog h2 {
+  margin: var(--space-2) 0;
+  color: var(--color-ink);
+}
+.legacy-snapshot-dialog .modal-note {
+  line-height: var(--line-relaxed);
+}
+.legacy-snapshot-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+.legacy-snapshot-actions .button {
+  min-height: 52px;
+  white-space: normal;
+}
+.legacy-snapshot-error {
+  color: var(--color-danger);
+  font-size: var(--text-sm);
 }
 .server-data-loading {
   display: flex;
@@ -335,6 +364,7 @@ h3 { font-size: 15px; }
   .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sync-error { right: 16px; bottom: 16px; }
   .server-sync-indicator { top: 10px; right: 12px; }
+  .legacy-snapshot-actions { grid-template-columns: 1fr; }
 }
 
 :root[data-theme="dark"] {

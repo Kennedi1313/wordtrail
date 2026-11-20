@@ -19,7 +19,12 @@ import {
   Word,
 } from "@/types/domain";
 import { supabase } from "@/lib/supabase/client";
-import { loadCloudData, persistStateDiff } from "@/services/sync-service";
+import {
+  LegacySnapshot,
+  loadCloudData,
+  persistStateDiff,
+  resolveLegacySnapshot,
+} from "@/services/sync-service";
 import {
   buildClubReadingProfile,
   syncClubReadingProfile,
@@ -29,8 +34,6 @@ type WordtrailContextValue = ReturnType<typeof createWordtrailState>;
 const WordtrailContext = createContext<WordtrailContextValue | null>(null);
 
 function syncFailureMessage(error: unknown) {
-  if ((error as { code?: string })?.code === "40001")
-    return "Seus dados mudaram em outra sessão. Recarregue a página antes de tentar de novo.";
   return error instanceof Error ? error.message : "Não foi possível salvar no servidor.";
 }
 
@@ -45,11 +48,11 @@ function createWordtrailState() {
   const [cloudReady, setCloudReady] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncPending, setSyncPending] = useState(false);
+  const [legacySnapshot, setLegacySnapshot] = useState<LegacySnapshot | null>(null);
   const syncedProfileRef = useRef("");
   const stateRef = useRef(state);
   const settingsRef = useRef(settings);
   const mutationQueueRef = useRef(Promise.resolve());
-  const serverVersionRef = useRef(0);
 
   useEffect(() => {
     stateRef.current = state;
@@ -97,6 +100,7 @@ function createWordtrailState() {
         ),
       );
       if (!id) {
+        setLegacySnapshot(null);
         const empty = structuredClone(DEFAULT_STATE);
         stateRef.current = empty;
         settingsRef.current = DEFAULT_SETTINGS;
@@ -110,7 +114,17 @@ function createWordtrailState() {
       if (!cloud) throw new Error("O servidor não está disponível.");
       if (cancelled) return;
       const nextState = { ...cloud.state, books: cloud.state.books || [] };
-      serverVersionRef.current = cloud.version;
+      setLegacySnapshot(cloud.legacySnapshot || null);
+      if (cloud.legacySnapshot) {
+        stateRef.current = nextState;
+        settingsRef.current = cloud.settings;
+        setState(nextState);
+        setSettings(cloud.settings);
+        setCloudReady(false);
+        setReady(false);
+        setSyncError(null);
+        return;
+      }
       stateRef.current = nextState;
       settingsRef.current = cloud.settings;
       setState(nextState);
@@ -128,6 +142,9 @@ function createWordtrailState() {
       }
     });
     const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      setLegacySnapshot(null);
+      setCloudReady(false);
+      setReady(false);
       setUserId(session?.user.id || null);
       setUserEmail(session?.user.email);
       setAuthReady(true);
@@ -140,6 +157,7 @@ function createWordtrailState() {
         ),
       );
       if (!session) {
+        setSyncError(null);
         setCloudReady(false);
         setReady(false);
         const empty = structuredClone(DEFAULT_STATE);
@@ -154,7 +172,17 @@ function createWordtrailState() {
         const cloud = await loadCloudData(session.user.id);
         if (!cloud || cancelled) return;
         const nextState = { ...cloud.state, books: cloud.state.books || [] };
-        serverVersionRef.current = cloud.version;
+        setLegacySnapshot(cloud.legacySnapshot || null);
+        if (cloud.legacySnapshot) {
+          stateRef.current = nextState;
+          settingsRef.current = cloud.settings;
+          setState(nextState);
+          setSettings(cloud.settings);
+          setCloudReady(false);
+          setReady(false);
+          setSyncError(null);
+          return;
+        }
         stateRef.current = nextState;
         settingsRef.current = cloud.settings;
         setState(nextState);
@@ -204,7 +232,7 @@ function createWordtrailState() {
         const next = typeof action === "function" ? action(current) : action;
         try {
         setSyncPending(true);
-          serverVersionRef.current = await persistStateDiff(current, next, settingsRef.current, settingsRef.current, serverVersionRef.current);
+          await persistStateDiff(current, next, settingsRef.current, settingsRef.current);
           stateRef.current = next;
           setState(next);
           setSyncError(null);
@@ -233,7 +261,7 @@ function createWordtrailState() {
         const next = typeof action === "function" ? action(current) : action;
         try {
           setSyncPending(true);
-          serverVersionRef.current = await persistStateDiff(stateRef.current, stateRef.current, current, next, serverVersionRef.current);
+          await persistStateDiff(stateRef.current, stateRef.current, current, next);
           settingsRef.current = next;
           setSettings(next);
           setSyncError(null);
@@ -249,6 +277,40 @@ function createWordtrailState() {
       return queued;
     },
     [cloudReady, state, userId],
+  );
+
+  const resolveLegacy = useCallback(
+    (importSnapshot: boolean) => {
+      if (!userId || !legacySnapshot) {
+        return Promise.reject(new Error("Não há backup legado para decidir."));
+      }
+      const task = async () => {
+        try {
+          setSyncPending(true);
+          const resolved = await resolveLegacySnapshot(
+            legacySnapshot,
+            importSnapshot,
+          );
+          stateRef.current = resolved.state;
+          settingsRef.current = resolved.settings;
+          setState(resolved.state);
+          setSettings(resolved.settings);
+          setLegacySnapshot(null);
+          setCloudReady(true);
+          setReady(true);
+          setSyncError(null);
+        } catch (error) {
+          setSyncError(syncFailureMessage(error));
+          throw error;
+        } finally {
+          setSyncPending(false);
+        }
+      };
+      const queued = mutationQueueRef.current.then(task, task);
+      mutationQueueRef.current = queued.catch(() => undefined);
+      return queued;
+    },
+    [legacySnapshot, userId],
   );
 
   const addWord = useCallback(
@@ -317,6 +379,8 @@ function createWordtrailState() {
     cloudReady,
     syncError,
     syncPending,
+    legacyDecisionRequired: Boolean(legacySnapshot),
+    resolveLegacy,
     addWord,
     removeWord,
     dueWords,
