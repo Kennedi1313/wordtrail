@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isReadyForReview,
   practiceWords,
   quizOptions,
   updateReview,
@@ -22,6 +23,18 @@ const words: Word[] = [
 ];
 
 describe("practice domain", () => {
+  it("unlocks a reviewed word exactly at its deadline and preserves its last hit after a miss", () => {
+    const now = Date.UTC(2026, 0, 1);
+    expect(isReadyForReview(words[0], now)).toBe(true);
+    const hit = updateReview(words[0], true, now);
+    const tomorrow = now + 86400000;
+    expect(isReadyForReview(hit, tomorrow - 1)).toBe(false);
+    expect(isReadyForReview(hit, tomorrow)).toBe(true);
+    const miss = updateReview(hit, false, tomorrow);
+    expect(miss.lastCorrectAt).toBe(new Date(now).toISOString());
+    expect(isReadyForReview(miss, tomorrow + 599999)).toBe(false);
+    expect(isReadyForReview(miss, tomorrow + 600000)).toBe(true);
+  });
   it("filters words without definitions", () =>
     expect(
       practiceWords([

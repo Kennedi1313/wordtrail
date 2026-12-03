@@ -4,32 +4,21 @@ import { useWordtrail } from "@/hooks/use-wordtrail";
 import {
   quizOptions,
   practiceWords,
+  isReadyForReview,
   shuffle,
   updateReview,
 } from "@/services/practice-service";
-import { StatCards } from "@/components/shared/stat-cards";
-import { Clock3 } from "lucide-react";
-import { PracticeTip } from "@/components/practice/practice-tip";
 import { PracticeSetup } from "@/components/practice/practice-setup";
 import { motion } from "motion/react";
 import { useSoundEffects } from "@/hooks/use-sound-effects";
 export function PracticePage() {
-  const MINIMUM_WORDS = 10;
   const MAXIMUM_ROUND_WORDS = 10;
-  const { state, setState, dueWords } = useWordtrail();
+  const { state, setState, dueWords, nextReviewAt } = useWordtrail();
   const { playCorrect, playIncorrect, playComplete } = useSoundEffects();
-  const [source, setSource] = useState<"vocabulary" | "dictionary">(
-    "vocabulary",
-  );
   const [mode, setMode] = useState<"flashcard" | "quiz">("flashcard");
-  const [onlineWords, setOnlineWords] = useState<typeof state.words>([]);
   const [sessionWords, setSessionWords] = useState<typeof state.words>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const words = useMemo(
-    () => (source === "dictionary" ? onlineWords : practiceWords(state.words)),
-    [onlineWords, source, state.words],
-  );
+  const [optionPool, setOptionPool] = useState<typeof state.words>([]);
+  const words = useMemo(() => practiceWords(state.words), [state.words]);
   const [index, setIndex] = useState<number | null>(null);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState<boolean | null>(null);
@@ -43,25 +32,12 @@ export function PracticePage() {
   } | null>(null);
   const [answered, setAnswered] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
-  const activeWords = index === null ? words : sessionWords;
-  const canStartPractice =
-    source === "dictionary" || words.length >= MINIMUM_WORDS;
+  const activeWords = sessionWords;
   const word = index === null ? null : activeWords[index];
-  const options = useMemo(() => {
-    if (!word || mode !== "quiz") return [];
-    if (source === "dictionary") {
-      return shuffle([
-        word,
-        ...activeWords
-          .filter((item) => item.normalized !== word.normalized)
-          .slice(0, 3),
-      ]).map((item) => ({
-          value: item.term,
-          correct: item.normalized === word.normalized,
-        }));
-    }
-    return quizOptions(word, activeWords);
-  }, [word?.normalized, mode, source, activeWords]);
+  const options = useMemo(() =>
+    word && mode === "quiz" ? quizOptions(word, optionPool) : [],
+    [word, mode, optionPool],
+  );
   useEffect(() => {
     if (index === null) return;
     const timer = window.setInterval(
@@ -73,48 +49,14 @@ export function PracticePage() {
   useEffect(() => {
     if (index !== null && secondsLeft === 0) finishPractice();
   }, [index, secondsLeft]);
-  async function startPractice() {
-    if (!canStartPractice) {
-      setLoadError(
-        `Você precisa pesquisar pelo menos ${MINIMUM_WORDS} palavras com definição para começar.`,
-      );
-      return;
-    }
+  function startPractice() {
+    const round = shuffle(words.filter((word) => isReadyForReview(word))).slice(0, MAXIMUM_ROUND_WORDS);
+    if (!round.length) return;
     setPracticeSummary(null);
     setAnswered(0);
     setCorrectAnswers(0);
-    setLoadError("");
-    if (source === "dictionary") {
-      setLoading(true);
-      try {
-        const response = await fetch("/api/dictionary/practice?count=20");
-        if (!response.ok)
-          throw new Error("Não foi possível carregar palavras online agora.");
-        const data = await response.json();
-        const fetchedWords = (
-          Array.isArray(data.words) ? data.words : []
-        ) as typeof state.words;
-        if (!fetchedWords.length)
-          throw new Error("A API não retornou palavras para praticar.");
-        setOnlineWords(fetchedWords);
-        setSessionWords(shuffle(fetchedWords).slice(0, MAXIMUM_ROUND_WORDS));
-        setIndex(0);
-        setFeedback(null);
-        setSelectedOption(null);
-        setAnswer("");
-        setSecondsLeft(300);
-      } catch (error) {
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Não foi possível carregar palavras online agora.",
-        );
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-    setSessionWords(shuffle(words).slice(0, MAXIMUM_ROUND_WORDS));
+    setOptionPool(words);
+    setSessionWords(round);
     setIndex(0);
     setFeedback(null);
     setSelectedOption(null);
@@ -150,12 +92,12 @@ export function PracticePage() {
     }
   }
   function next() {
-    if (answered >= MAXIMUM_ROUND_WORDS) {
+    if (answered >= sessionWords.length) {
       finishPractice();
       return;
     }
     setIndex((current) =>
-      current === null ? 0 : (current + 1) % Math.max(sessionWords.length, 1),
+      current === null ? 0 : current + 1,
     );
     setFeedback(null);
     setSelectedOption(null);
@@ -170,7 +112,7 @@ export function PracticePage() {
     });
     setIndex(null);
     setFeedback(null);
-    if (answered >= MAXIMUM_ROUND_WORDS) playComplete();
+    if (answered >= sessionWords.length) playComplete();
     else playIncorrect();
   }
   return (
@@ -246,166 +188,11 @@ export function PracticePage() {
               mode={mode}
               onModeChange={setMode}
               onStart={startPractice}
-              disabled={loading || !canStartPractice}
+              disabled={!dueWords.length || (mode === "quiz" && words.length < 2)}
+              nextReviewAt={nextReviewAt}
             />
           )}
-          {false ? (
-            <>
-              <div className="form-card practice-start-card">
-                <div className="side-panel-title">
-                  <div>
-                    <h2>Sua próxima rodada</h2>
-                    <p className="practice-description">
-                      {words.length
-                        ? `Você tem ${words.length} palavras. Faltam ${MINIMUM_WORDS - words.length} para liberar o jogo.`
-                        : `Pesquise pelo menos ${MINIMUM_WORDS} palavras durante a leitura pra começar a jogar.`}
-                    </p>
-                  </div>
-                  <span className="goal-icon" aria-hidden="true">
-                    <Clock3 />
-                  </span>
-                </div>
-                <div className="practice-config">
-                  <span className="practice-config-label">Palavras de</span>
-                  <div className="segmented">
-                    <button
-                      className={source === "vocabulary" ? "selected" : ""}
-                      onClick={() => setSource("vocabulary")}
-                    >
-                      Meu vocabulário
-                    </button>
-                  </div>
-                </div>
-                <div className="practice-config">
-                  <span className="practice-config-label">
-                    Escolha como jogar
-                  </span>
-                  <div
-                    className="segmented"
-                    role="group"
-                    aria-label="Modo de jogo"
-                  >
-                    <button
-                      type="button"
-                      className={mode === "flashcard" ? "selected" : ""}
-                      aria-pressed={mode === "flashcard"}
-                      onClick={() => setMode("flashcard")}
-                    >
-                      Flashcards
-                    </button>
-                    <button
-                      type="button"
-                      className={mode === "quiz" ? "selected" : ""}
-                      aria-pressed={mode === "quiz"}
-                      onClick={() => setMode("quiz")}
-                    >
-                      Múltipla escolha
-                    </button>
-                  </div>
-                </div>
-                <PracticeTip />
-                <button
-                  className="button"
-                  disabled={loading || !canStartPractice}
-                  onClick={startPractice}
-                >
-                  {loading ? "Carregando palavras…" : "Começar a jogar →"}
-                </button>
-                {loadError && (
-                  <div className="result-status error">{loadError}</div>
-                )}
-              </div>
-              <section className="section-heading">
-                <div>
-                  <h2>Seu progresso nas revisões</h2>
-                  <p>Aprender também é tentar, errar e tentar de novo.</p>
-                </div>
-              </section>
-              <StatCards
-                className="practice-stats"
-                items={[
-                  { value: 0, label: "respostas tentadas" },
-                  { value: 0, label: "lembradas de primeira" },
-                  { value: 0, label: "palavras prontas agora" },
-                  { value: 0, label: "palavras no vocabulário" },
-                ]}
-              />
-            </>
-          ) : false ? (
-            <>
-              <div className="form-card practice-start-card">
-                <div className="side-panel-title">
-                  <div>
-                    <h2>Sua próxima rodada</h2>
-                    <p className="practice-description">
-                      {words.length} palavras prontas pra revisar. Palavras
-                      antigas também entram no jogo.
-                      {words.length < MINIMUM_WORDS &&
-                        ` Faltam ${MINIMUM_WORDS - words.length} para liberar.`}
-                    </p>
-                  </div>
-                </div>
-                <div className="practice-config">
-                  <span className="practice-config-label">Palavras de: </span>
-                  <div className="segmented">
-                    <button
-                      className={source === "vocabulary" ? "selected" : ""}
-                      onClick={() => setSource("vocabulary")}
-                    >
-                      Meu vocabulário
-                    </button>
-                  </div>
-                </div>
-                <div className="practice-config">
-                  <span className="practice-config-label">Modo de jogo: </span>
-                  <div className="segmented">
-                    <button
-                      className={mode === "flashcard" ? "selected" : ""}
-                      onClick={() => setMode("flashcard")}
-                    >
-                      Flashcards
-                    </button>
-                    <button
-                      className={mode === "quiz" ? "selected" : ""}
-                      onClick={() => setMode("quiz")}
-                    >
-                      Múltipla escolha
-                    </button>
-                  </div>
-                </div>
-                <PracticeTip />
-                <button
-                  className="button"
-                  onClick={startPractice}
-                  disabled={!canStartPractice}
-                >
-                  Começar a jogar →
-                </button>
-              </div>
-              <section className="section-heading">
-                <div>
-                  <h2>Seu progresso nas revisões</h2>
-                  <p>Aprender também é tentar, errar e tentar de novo.</p>
-                </div>
-              </section>
-              <StatCards
-                className="practice-stats"
-                items={[
-                  { value: state.reviews.length, label: "respostas tentadas" },
-                  {
-                    value: state.reviews.filter((review) => review.correct)
-                      .length,
-                    label: "lembradas de primeira",
-                  },
-                  { value: words.length, label: "palavras prontas agora" },
-                  {
-                    value: state.words.length,
-                    label: "palavras no vocabulário",
-                  },
-                ]}
-              />
-            </>
-          ) : index !== null ? (
+          {index !== null ? (
             <div className="practice-screen">
               <section className="page-intro">
                 <span className="eyebrow">SUA PAUSA DE CINCO MINUTOS</span>
@@ -561,7 +348,7 @@ export function PracticePage() {
                     )}
                     {feedback !== null && (
                       <button className="button" onClick={next}>
-                        {answered >= MAXIMUM_ROUND_WORDS
+                        {answered >= sessionWords.length
                           ? "Concluir rodada"
                           : "Próxima palavra →"}
                       </button>

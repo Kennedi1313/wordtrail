@@ -8,11 +8,21 @@ import { VocabularySearch } from "../shared/vocabulary-search";
 import { lookupWord } from "@/services/dictionary-service";
 import { Word } from "@/types/domain";
 import { X } from "lucide-react";
+import { formatReviewTime } from "@/services/practice-service";
 import { readingGoalStreak } from "@/services/reading-stats";
 
 export function VocabularyPage() {
   const { state, settings, removeWord, ready, dueWords, addWord } = useWordtrail();
   const visibleWords = ready ? state.words : [];
+  const dueSet = useMemo(() => new Set(dueWords), [dueWords]);
+  const previousHits = useMemo(() => {
+    const hits = new Map<string, string>();
+    for (const review of state.reviews) {
+      const key = review.term.trim().toLowerCase();
+      if (review.correct && review.at > (hits.get(key) || "")) hits.set(key, review.at);
+    }
+    return hits;
+  }, [state.reviews]);
   const [filter, setFilter] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<
@@ -103,7 +113,9 @@ export function VocabularyPage() {
           </div>
         ) : (
           (filteredWords.length ? (
-            filteredWords.map((word) => (
+            filteredWords.map((word) => {
+              const lastHit = word.lastCorrectAt || previousHits.get(word.term.trim().toLowerCase());
+              return (
               <article
                 className="word-row vocabulary-word-row"
                 key={word.normalized.trim().toLowerCase() || word.term.trim().toLowerCase()}
@@ -120,6 +132,10 @@ export function VocabularyPage() {
                 <div className="table-detail">
                   <strong>{word.term}</strong>
                   <small>{word.definition || "Definição indisponível"}</small>
+                  <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", gap: "1rem", marginTop: "0.25rem" }}>
+                    <small></small>
+                    <small>{lastHit ? `Último acerto em ${formatReviewTime(lastHit)}` : ""}</small>
+                  </div>
                 </div>
                 <WordCountBadge count={word.lookups} />
                 <button
@@ -133,7 +149,7 @@ export function VocabularyPage() {
                   <X aria-hidden="true" />
                 </button>
               </article>
-            ))
+            );})
           ) : (
             <div className="empty-state">
               Pesquise uma palavra durante a leitura pra começar.

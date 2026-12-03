@@ -25,7 +25,6 @@ export function WordDetailsModal({
       >
         <div className="modal-header">
           <div>
-            <span className="eyebrow">PALAVRA GUARDADA</span>
             <h2 id="word-details-title">{word.term}</h2>
           </div>
           <button className="modal-close" onClick={onClose} aria-label="Fechar">
@@ -48,13 +47,13 @@ export function WordDetailsModal({
             )}
           </div>
           <div className="result-divider" />
-          <div className="result-label">Definição</div>
+          <div className="eyebrow">Definição</div>
           <div className="definition-text">
             {word.definition || "Definição indisponível"}
           </div>
           {word.usageLabels?.length ? (
             <div className="dictionary-detail-row">
-              <span className="result-label">USO</span>
+              <span className="eyebrow">USO</span>
               <div className="dictionary-tags">
                 {word.usageLabels.map((label) => (
                   <span key={label}>{label}</span>
@@ -64,7 +63,7 @@ export function WordDetailsModal({
           ) : null}
           {word.relatedWords?.length ? (
             <div className="dictionary-detail-row">
-              <span className="result-label">PALAVRAS RELACIONADAS</span>
+              <span className="eyebrow">PALAVRAS RELACIONADAS</span>
               <p className="dictionary-detail-copy">
                 {word.relatedWords.join(", ")}
               </p>
@@ -72,7 +71,7 @@ export function WordDetailsModal({
           ) : null}
           {word.examples?.length ? (
             <div className="dictionary-detail-row">
-              <span className="result-label">EXEMPLOS</span>
+              <span className="eyebrow">EXEMPLOS</span>
               <div className="dictionary-examples">
                 {word.examples.map((example) => (
                   <p key={example}>{example}</p>

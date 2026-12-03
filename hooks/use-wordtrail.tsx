@@ -18,6 +18,7 @@ import {
   UserSettings,
   Word,
 } from "@/types/domain";
+import { isReadyForReview } from "@/services/practice-service";
 import { supabase } from "@/lib/supabase/client";
 import {
   LegacySnapshot,
@@ -348,14 +349,29 @@ function createWordtrailState() {
       })),
     [updateState],
   );
-  const dueWords = useMemo(
-    () =>
-      state.words.filter((word) =>
-        Boolean(word.definition?.trim()) &&
-        (!word.dueAt || new Date(word.dueAt).getTime() <= Date.now()),
-      ),
-    [state],
-  );
+  const [reviewClock, setReviewClock] = useState(0);
+  const { dueWords, nextReviewAt } = useMemo(() => {
+    const now = Math.max(Date.now(), reviewClock);
+    const dueWords = state.words.filter((word) => isReadyForReview(word, now));
+    let nextReviewAt: number | undefined;
+    for (const word of state.words) {
+      const due = Date.parse(word.dueAt || "");
+      if (word.definition?.trim() && due > now && (nextReviewAt === undefined || due < nextReviewAt)) {
+        nextReviewAt = due;
+      }
+    }
+    return { dueWords, nextReviewAt };
+  }, [state.words, reviewClock]);
+  useEffect(() => {
+    if (nextReviewAt === undefined) return;
+    const refresh = () => setReviewClock(Date.now());
+    const timer = window.setTimeout(refresh, Math.min(2147483647, Math.max(0, nextReviewAt - Date.now())));
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [nextReviewAt, reviewClock]);
   return {
     state,
     setState: updateState,
@@ -384,6 +400,7 @@ function createWordtrailState() {
     addWord,
     removeWord,
     dueWords,
+    nextReviewAt,
     userId,
     displayName,
   };

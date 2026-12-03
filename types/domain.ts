@@ -16,6 +16,7 @@ export type Word = {
   firstSearchedAt?: string;
   lastSearchedAt?: string;
   createdAt?: string;
+  lastCorrectAt?: string;
   dueAt?: string;
   intervalDays?: number;
   correctStreak?: number;

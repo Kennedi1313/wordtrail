@@ -2,6 +2,7 @@ import { Check, Clock3, Layers3, ListChecks, Play } from "lucide-react";
 import { StatCards } from "@/components/shared/stat-cards";
 import { GoalCard } from "@/components/shared/goal-card";
 import { StartCard } from "@/components/shared/start-card";
+import { formatReviewTime } from "@/services/practice-service";
 import Link from "next/link";
 
 export function PracticeSetup({
@@ -13,6 +14,7 @@ export function PracticeSetup({
   mode,
   onModeChange,
   onStart,
+  nextReviewAt,
   disabled,
 }: {
   words: number;
@@ -23,10 +25,9 @@ export function PracticeSetup({
   mode: "flashcard" | "quiz";
   onModeChange: (mode: "flashcard" | "quiz") => void;
   onStart: () => void;
+  nextReviewAt?: number;
   disabled: boolean;
 }) {
-  const minimum = 10;
-  const ready = words >= minimum;
   return (
     <>
       <section className="practice-start-grid">
@@ -41,7 +42,7 @@ export function PracticeSetup({
               disabled={disabled}
             >
               <Play />{" "}
-              {disabled && !ready ? "Continue pesquisando" : "Começar a jogar"}
+              Começar a jogar
             </button>
           }
         >
@@ -53,10 +54,11 @@ export function PracticeSetup({
               <Clock3 /> <strong>5</strong> min
             </span>
           </div>
-          {!ready && (
+          {disabled && (
             <p className="practice-unlock-note">
-              Faltam {minimum - words} palavras com definição para liberar o
-              jogo.
+              {!words ? "Salve uma palavra com definição para começar." :
+                !dueTotal && nextReviewAt ? `Próxima revisão em ${formatReviewTime(new Date(nextReviewAt).toISOString())}.` :
+                "Use flashcards ou salve outra palavra com definição para jogar múltipla escolha."}
             </p>
           )}
         </StartCard>
@@ -97,7 +99,7 @@ export function PracticeSetup({
           <ListChecks />
           <span>
             <strong>Múltipla escolha</strong>
-            <small>Escolha a palavra certa entre quatro opções</small>
+            <small>Escolha a palavra certa entre as opções</small>
           </span>
           {mode === "quiz" && <Check className="practice-mode-check" />}
         </button>
