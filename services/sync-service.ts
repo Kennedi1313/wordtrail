@@ -1,11 +1,9 @@
-import { AppState, DEFAULT_STATE, UserSettings } from "@/types/domain";
+import { AppState, Review, DEFAULT_STATE, UserSettings } from "@/types/domain";
 import { supabase } from "@/lib/supabase/client";
 import { mergeWordRecords } from "@/services/word-record-merge";
-import { buildStateChanges, recordIdentity, RecordKind } from "@/services/sync-records";
+import { buildStateChanges, recordIdentity } from "@/services/sync-records";
 
-const RECORDS = "wordtrail_records";
 const LEGACY = "wordtrail_user_data";
-type CloudRecord = { kind: RecordKind; record_id: string; data: unknown; updated_at: string };
 export type LegacySnapshot = { state: AppState; settings: UserSettings };
 export type LoadedCloudData = {
   state: AppState;
@@ -15,9 +13,9 @@ export type LoadedCloudData = {
 
 export async function loadCloudData(userId: string): Promise<LoadedCloudData | null> {
   if (!supabase) return null;
-  const { data: rows, error } = await supabase.from(RECORDS).select("kind, record_id, data, updated_at").eq("user_id", userId);
+  const { data, error } = await supabase.rpc("read_wordtrail_library");
   if (error) throw error;
-  if (!rows?.length) {
+  if (!data?.hasRecords) {
     const version = await readSyncVersion(userId);
     // An incremented version proves the account has already moved to record-based storage.
     // The legacy snapshot may contain deleted data and must never be imported again.
@@ -39,24 +37,14 @@ export async function loadCloudData(userId: string): Promise<LoadedCloudData | n
       },
     };
   }
-  const state = structuredClone(DEFAULT_STATE);
-  const settings: UserSettings = { dailyGoal: 30, theme: "system" };
-  const wordRows: CloudRecord[] = [];
-  for (const row of rows as CloudRecord[]) {
-    if (row.kind === "book") state.books.push(row.data as AppState["books"][number]);
-    if (row.kind === "session") state.readingSessions.push(row.data as AppState["readingSessions"][number]);
-    if (row.kind === "word") wordRows.push(row);
-    if (row.kind === "review") state.reviews.push(row.data as AppState["reviews"][number]);
-    if (row.kind === "active_session") state.activeReadingSession = row.data as AppState["activeReadingSession"];
-    if (row.kind === "settings") Object.assign(settings, row.data);
-  }
-  state.words = mergeWordRecords(
-    wordRows.map((row) => ({ record_id: row.record_id, data: row.data as AppState["words"][number] })),
-  );
-  return { state, settings };
+  const { words, books, readingSessions, activeReadingSession, settings } = data;
+  return {
+    state: { words, books, readingSessions, activeReadingSession },
+    settings: settings || { dailyGoal: 30, theme: "system" },
+  };
 }
 
-function normalizeLegacyState(state?: AppState): AppState {
+function normalizeLegacyState(state?: AppState & { reviews?: Review[] }): AppState {
   const normalized = {
     ...structuredClone(DEFAULT_STATE),
     ...(state || {}),
@@ -68,7 +56,15 @@ function normalizeLegacyState(state?: AppState): AppState {
       data: word,
     })),
   );
-  return normalized;
+  const wordsByTerm = new Map(normalized.words.map((word) => [word.normalized, word]));
+  for (const review of state?.reviews || []) {
+    const word = wordsByTerm.get(review.term.trim().toLowerCase());
+    if (!word) continue;
+    if (!word.lastReviewedAt || word.lastReviewedAt < review.at) word.lastReviewedAt = review.at;
+    if (review.correct && (!word.lastCorrectAt || word.lastCorrectAt < review.at)) word.lastCorrectAt = review.at;
+  }
+  const { words, books, activeReadingSession, readingSessions } = normalized;
+  return { words, books, activeReadingSession, readingSessions };
 }
 
 export async function resolveLegacySnapshot(
@@ -104,7 +100,6 @@ async function seedCloudData(state: AppState, settings: UserSettings) {
     ...state.books.map((data, index) => ({ operation: "upsert", kind: "book", record_id: recordIdentity("book", data, index), data })),
     ...state.readingSessions.map((data, index) => ({ operation: "upsert", kind: "session", record_id: recordIdentity("session", data, index), data })),
     ...[...words].map(([record_id, data]) => ({ operation: "upsert", kind: "word", record_id, data })),
-    ...state.reviews.map((data, index) => ({ operation: "upsert", kind: "review", record_id: recordIdentity("review", data, index), data })),
     ...(state.activeReadingSession ? [{ operation: "upsert", kind: "active_session", record_id: "active", data: state.activeReadingSession }] : []),
     { operation: "upsert", kind: "settings", record_id: "settings", data: settings },
   ];

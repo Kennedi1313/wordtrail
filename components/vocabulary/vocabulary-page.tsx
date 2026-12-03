@@ -15,14 +15,6 @@ export function VocabularyPage() {
   const { state, settings, removeWord, ready, dueWords, addWord } = useWordtrail();
   const visibleWords = ready ? state.words : [];
   const dueSet = useMemo(() => new Set(dueWords), [dueWords]);
-  const previousHits = useMemo(() => {
-    const hits = new Map<string, string>();
-    for (const review of state.reviews) {
-      const key = review.term.trim().toLowerCase();
-      if (review.correct && review.at > (hits.get(key) || "")) hits.set(key, review.at);
-    }
-    return hits;
-  }, [state.reviews]);
   const [filter, setFilter] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<
@@ -114,7 +106,7 @@ export function VocabularyPage() {
         ) : (
           (filteredWords.length ? (
             filteredWords.map((word) => {
-              const lastHit = word.lastCorrectAt || previousHits.get(word.term.trim().toLowerCase());
+              const lastHit = word.lastCorrectAt;
               return (
               <article
                 className="word-row vocabulary-word-row"
@@ -133,8 +125,11 @@ export function VocabularyPage() {
                   <strong>{word.term}</strong>
                   <small>{word.definition || "Definição indisponível"}</small>
                   <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", gap: "1rem", marginTop: "0.25rem" }}>
-                    <small></small>
-                    <small>{lastHit ? `Último acerto em ${formatReviewTime(lastHit)}` : ""}</small>
+                    <small>{dueSet.has(word) ? "Pronta para revisão" : word.definition?.trim() && word.dueAt
+                      ? `Próxima revisão em ${formatReviewTime(word.dueAt)}` : "Aguardando definição"}</small>
+                    <small style={{ color: lastHit ? "var(--color-text-secondary)" : "var(--color-text-tertiary)" }}>
+                      {lastHit ? `Último acerto em ${formatReviewTime(lastHit)}` : ""}
+                    </small>
                   </div>
                 </div>
                 <WordCountBadge count={word.lookups} />

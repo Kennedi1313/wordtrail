@@ -9,7 +9,6 @@ export function PracticeSetup({
   words,
   reviewedToday,
   dueTotal,
-  reviews,
   vocabularySize,
   mode,
   onModeChange,
@@ -20,7 +19,6 @@ export function PracticeSetup({
   words: number;
   reviewedToday: number;
   dueTotal: number;
-  reviews: { correct: boolean }[];
   vocabularySize: number;
   mode: "flashcard" | "quiz";
   onModeChange: (mode: "flashcard" | "quiz") => void;
@@ -113,11 +111,6 @@ export function PracticeSetup({
       <StatCards
         className="practice-stats"
         items={[
-          { value: reviews.length, label: "respostas tentadas" },
-          {
-            value: reviews.filter((review) => review.correct).length,
-            label: "lembradas de primeira",
-          },
           { value: words, label: "palavras disponíveis nos games" },
           { value: vocabularySize, label: "palavras no vocabulário" },
         ]}

@@ -49,7 +49,6 @@ export function buildStateChanges(
   syncCollection("book", previous.books, next.books);
   syncCollection("session", previous.readingSessions, next.readingSessions);
   syncCollection("word", previous.words, next.words);
-  syncCollection("review", previous.reviews, next.reviews);
   if (stableSerialize(previous.activeReadingSession) !== stableSerialize(next.activeReadingSession)) {
     changes.push(next.activeReadingSession
       ? { operation: "upsert", kind: "active_session", record_id: "active", data: next.activeReadingSession }

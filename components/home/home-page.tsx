@@ -9,7 +9,7 @@ import { StartCard } from "@/components/shared/start-card";
 import { localReadingDate, readingGoalStreak, readingMinutesByDate } from "@/services/reading-stats";
 
 export function HomePage() {
-  const { state, settings, ready } = useWordtrail();
+  const { state, settings, ready, dueWords } = useWordtrail();
   const words = useMemo(() => {
     if (!ready) return [];
     const unique = new Map<string, (typeof state.words)[number]>();
@@ -124,9 +124,9 @@ export function HomePage() {
         </div>
         <div className="stat-card stat-card-home">
           <strong className="stat-icon stat-value">
-            {state.reviews.length}
+            {ready ? dueWords.length : 0}
           </strong>
-          <small>revisões concluídas</small>
+          <small>palavras prontas para revisão</small>
         </div>
       </section>
       <section className="lower-grid">

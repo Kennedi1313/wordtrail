@@ -38,6 +38,7 @@ export function updateReview(word: Word, correct: boolean, now = Date.now()) {
       : 1;
     return {
       ...word,
+      lastReviewedAt: new Date(now).toISOString(),
       lastCorrectAt: new Date(now).toISOString(),
       correctStreak: (word.correctStreak || 0) + 1,
       intervalDays,
@@ -46,6 +47,7 @@ export function updateReview(word: Word, correct: boolean, now = Date.now()) {
   }
   return {
     ...word,
+    lastReviewedAt: new Date(now).toISOString(),
     correctStreak: 0,
     intervalDays: 0,
     dueAt: new Date(now + 10 * 60 * 1000).toISOString(),

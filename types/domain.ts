@@ -16,6 +16,7 @@ export type Word = {
   firstSearchedAt?: string;
   lastSearchedAt?: string;
   createdAt?: string;
+  lastReviewedAt?: string;
   lastCorrectAt?: string;
   dueAt?: string;
   intervalDays?: number;
@@ -74,7 +75,6 @@ export type AppState = {
   words: Word[];
   books: Book[];
   readingSessions: ReadingSession[];
-  reviews: Review[];
   activeReadingSession: ReadingSession | null;
 };
 
@@ -82,7 +82,6 @@ export const DEFAULT_STATE: AppState = {
   words: [],
   books: [],
   readingSessions: [],
-  reviews: [],
   activeReadingSession: null,
 };
 export const DEFAULT_SETTINGS: UserSettings = {

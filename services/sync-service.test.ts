@@ -50,7 +50,7 @@ describe("legacy account migration consent", () => {
 
     expect(loaded?.legacySnapshot?.state.words).toHaveLength(1);
     expect(loaded?.state.words).toEqual([]);
-    expect(rpc).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("read_wordtrail_library");
   });
 
   it("records a fresh empty state when the user declines the old snapshot", async () => {
@@ -63,8 +63,8 @@ describe("legacy account migration consent", () => {
 
     expect(result.state.words).toEqual([]);
     expect(result.settings.theme).toBe("system");
-    expect(rpc).toHaveBeenCalledOnce();
-    expect(rpc.mock.calls[0][1].changes).toEqual([
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls[1][1].changes).toEqual([
       expect.objectContaining({ kind: "settings", operation: "upsert" }),
     ]);
   });
@@ -79,7 +79,7 @@ describe("legacy account migration consent", () => {
 
     expect(result.state.words.map((word) => word.normalized)).toEqual(["enticed"]);
     expect(result.settings.dailyGoal).toBe(25);
-    expect(rpc.mock.calls[0][1].changes).toEqual(
+    expect(rpc.mock.calls[1][1].changes).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ kind: "word", operation: "upsert" }),
       ]),

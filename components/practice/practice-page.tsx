@@ -8,6 +8,7 @@ import {
   shuffle,
   updateReview,
 } from "@/services/practice-service";
+import { localReadingDate } from "@/services/reading-stats";
 import { PracticeSetup } from "@/components/practice/practice-setup";
 import { motion } from "motion/react";
 import { useSoundEffects } from "@/hooks/use-sound-effects";
@@ -69,10 +70,6 @@ export function PracticePage() {
     try {
       await setState((current) => ({
         ...current,
-        reviews: [
-          ...current.reviews,
-          { at: new Date().toISOString(), term: word.term, correct, mode },
-        ],
         words: current.words.map((item) =>
           item.normalized === word.normalized
             ? updateReview(item, correct)
@@ -171,19 +168,9 @@ export function PracticePage() {
           {index === null && (
             <PracticeSetup
               words={words.length}
-              reviewedToday={
-                new Set(
-                  state.reviews
-                    .filter(
-                      (review) =>
-                        review.at.slice(0, 10) ===
-                        new Date().toISOString().slice(0, 10),
-                    )
-                    .map((review) => review.term),
-                ).size
-              }
+              reviewedToday={state.words.filter((item) => item.lastReviewedAt &&
+                localReadingDate(item.lastReviewedAt) === localReadingDate(Date.now())).length}
               dueTotal={dueWords.length}
-              reviews={state.reviews}
               vocabularySize={state.words.length}
               mode={mode}
               onModeChange={setMode}
