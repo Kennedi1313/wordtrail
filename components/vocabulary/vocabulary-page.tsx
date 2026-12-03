@@ -125,14 +125,11 @@ export function VocabularyPage() {
                   <strong>{word.term}</strong>
                   <small>{word.definition || "Definição indisponível"}</small>
                   <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", gap: "1rem", marginTop: "0.25rem" }}>
-                    <small>{dueSet.has(word) ? "Pronta para revisão" : word.definition?.trim() && word.dueAt
-                      ? `Próxima revisão em ${formatReviewTime(word.dueAt)}` : "Aguardando definição"}</small>
-                    <small style={{ color: lastHit ? "var(--color-text-secondary)" : "var(--color-text-tertiary)" }}>
-                      {lastHit ? `Último acerto em ${formatReviewTime(lastHit)}` : ""}
+                    <small style={{ color: "var(--color-highlight)"}}>
+                      {(lastHit ? `Revisada em ${formatReviewTime(lastHit)}` : "")}
                     </small>
                   </div>
                 </div>
-                <WordCountBadge count={word.lookups} />
                 <button
                   className="delete-word"
                   onClick={(event) => {
