@@ -2,7 +2,6 @@
 import { useMemo, useState } from "react";
 import { useWordtrail } from "@/hooks/use-wordtrail";
 import { ConfirmModal } from "@/components/shared/confirm-modal";
-import { WordCountBadge } from "../shared/stat-cards";
 import { WordDetailsModal } from "../shared/word-details-modal";
 import { VocabularySearch } from "../shared/vocabulary-search";
 import { lookupWord } from "@/services/dictionary-service";
@@ -14,7 +13,6 @@ import { readingGoalStreak } from "@/services/reading-stats";
 export function VocabularyPage() {
   const { state, settings, removeWord, ready, dueWords, addWord } = useWordtrail();
   const visibleWords = ready ? state.words : [];
-  const dueSet = useMemo(() => new Set(dueWords), [dueWords]);
   const [filter, setFilter] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [selectedWord, setSelectedWord] = useState<
@@ -49,8 +47,6 @@ export function VocabularyPage() {
         normalized: word.normalized,
         lookups: word.lookups,
       };
-      // Keep the old server-backed definition visible until the updated record
-      // has been confirmed by Supabase.
       await addWord(refreshed);
       setSelectedWord(refreshed);
     } finally {
