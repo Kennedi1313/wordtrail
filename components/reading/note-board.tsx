@@ -1,4 +1,5 @@
 "use client";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { FormField, FormModal } from "@/components/shared/form-modal";
 import { type FormEvent, useState } from "react";
 
@@ -20,7 +21,9 @@ export function NoteBoard({
         </ul>
       ) : (
         !onAdd && (
-          <p className="empty-state">Nenhuma anotação durante a leitura.</p>
+          <EmptyPrompt>
+            As anotações feitas durante a leitura aparecem aqui.
+          </EmptyPrompt>
         )
       )}
     </>

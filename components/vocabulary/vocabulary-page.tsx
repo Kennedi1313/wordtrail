@@ -1,4 +1,5 @@
 "use client";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { useMemo, useState } from "react";
 import { useWordtrail } from "@/hooks/use-wordtrail";
 import { ConfirmModal } from "@/components/shared/confirm-modal";
@@ -11,7 +12,8 @@ import { formatReviewTime } from "@/services/practice-service";
 import { readingGoalStreak } from "@/services/reading-stats";
 
 export function VocabularyPage() {
-  const { state, settings, removeWord, ready, dueWords, addWord } = useWordtrail();
+  const { state, settings, removeWord, ready, dueWords, addWord } =
+    useWordtrail();
   const visibleWords = ready ? state.words : [];
   const [filter, setFilter] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -24,10 +26,9 @@ export function VocabularyPage() {
     const seen = new Set<string>();
     return visibleWords.filter((word) => {
       const normalized = word.normalized.trim().toLowerCase();
-      const matches =
-        `${word.term} ${word.definition || ""}`
-          .toLowerCase()
-          .includes(query);
+      const matches = `${word.term} ${word.definition || ""}`
+        .toLowerCase()
+        .includes(query);
       if (!matches || seen.has(normalized)) return false;
       seen.add(normalized);
       return true;
@@ -98,14 +99,16 @@ export function VocabularyPage() {
             <span className="loading-spinner" aria-hidden="true" />
             <span>Carregando seu vocabulário…</span>
           </div>
-        ) : (
-          (filteredWords.length ? (
-            filteredWords.map((word) => {
-              const lastHit = word.lastCorrectAt;
-              return (
+        ) : filteredWords.length ? (
+          filteredWords.map((word) => {
+            const lastHit = word.lastCorrectAt;
+            return (
               <article
                 className="word-row vocabulary-word-row"
-                key={word.normalized.trim().toLowerCase() || word.term.trim().toLowerCase()}
+                key={
+                  word.normalized.trim().toLowerCase() ||
+                  word.term.trim().toLowerCase()
+                }
                 onClick={() => void openWord(word)}
                 role="button"
                 tabIndex={0}
@@ -119,9 +122,19 @@ export function VocabularyPage() {
                 <div className="table-detail">
                   <strong>{word.term}</strong>
                   <small>{word.definition || "Definição indisponível"}</small>
-                  <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", gap: "1rem", marginTop: "0.25rem" }}>
-                    <small style={{ color: "var(--color-accent-strong)"}}>
-                      {(lastHit ? `Revisada em ${formatReviewTime(lastHit)}` : "")}
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      gap: "1rem",
+                      marginTop: "0.25rem",
+                    }}
+                  >
+                    <small style={{ color: "var(--color-accent-strong)" }}>
+                      {lastHit
+                        ? `Revisada em ${formatReviewTime(lastHit)}`
+                        : ""}
                     </small>
                   </div>
                 </div>
@@ -136,12 +149,10 @@ export function VocabularyPage() {
                   <X aria-hidden="true" />
                 </button>
               </article>
-            );})
-          ) : (
-            <div className="empty-state">
-              Pesquise uma palavra durante a leitura pra começar.
-            </div>
-          ))
+            );
+          })
+        ) : (
+          <EmptyPrompt>Seu vocabulário aparece aqui quando você salva palavras com definição.</EmptyPrompt>
         )}
       </div>
       {selectedWord && (

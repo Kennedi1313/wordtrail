@@ -1,16 +1,25 @@
 "use client";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
+import { DictionarySearch } from "@/components/shared/dictionary-search";
 
 import { NoteBoard } from "./note-board";
-import { HttpError } from "@/lib/api/client";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import {
+  DictionaryResult,
+  DictionaryFeedback,
+} from "@/components/shared/dictionary-result";
+import { useEffect, useMemo, useState } from "react";
 import { useReadingSession } from "@/hooks/use-reading-session";
 import { useWordtrail } from "@/hooks/use-wordtrail";
-import { lookupWord, suggestWords } from "@/services/dictionary-service";
+import {
+  dictionaryNotice,
+  type DictionaryNotice,
+  lookupWord,
+} from "@/services/dictionary-service";
 import { Word } from "@/types/domain";
 import { ConfirmModal } from "@/components/shared/confirm-modal";
 import { WordCountBadge } from "@/components/shared/stat-cards";
 import { GoalCard } from "@/components/shared/goal-card";
-import { Pause, Play, Search, Square, Trash2 } from "lucide-react";
+import { Pause, Play, Square, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
@@ -73,9 +82,10 @@ export function ReadingPage() {
   );
   const [note, setNote] = useState("");
   const [result, setResult] = useState<Partial<Word> | null>(null);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
-  const [lookupNotice, setLookupNotice] = useState<{ term: string; title: string; message: string } | null>(null);
+
+  const [lookupNotice, setLookupNotice] = useState<DictionaryNotice | null>(
+    null,
+  );
   const [searching, setSearching] = useState(false);
   const [selectedBookId, setSelectedBookId] = useState(
     () => searchParams.get("book") || "",
@@ -93,9 +103,7 @@ export function ReadingPage() {
     () => state.books.find((book) => book.id === selectedBookId),
     [selectedBookId, state.books],
   );
-  const activeBook = active?.bookId
-    ? bookById.get(active.bookId)
-    : undefined;
+  const activeBook = active?.bookId ? bookById.get(active.bookId) : undefined;
   const availableBooks = useMemo(
     () => state.books.filter((book) => book.currentPage < book.totalPages),
     [state.books],
@@ -121,25 +129,16 @@ export function ReadingPage() {
     if (selectedBookId === bookId) setSelectedBookId("");
   }
 
-  async function search(event: FormEvent, requestedTerm = term) {
-    event.preventDefault();
+  async function search(requestedTerm: string) {
     const inputTerm = requestedTerm.trim().replace(/\s+/g, " ");
     if (!inputTerm) return;
     setTerm("");
     setResult(null);
     setLookupNotice(null);
-    setSuggestions([]);
-    setActiveSuggestionIndex(-1);
     setSearching(true);
     try {
       const dictionary = await lookupWord(inputTerm).catch((error: unknown) => {
-        const status = error instanceof HttpError ? error.status : undefined;
-        const notice = status === 400
-          ? { title: "Confira a busca", message: "Digite uma palavra em inglês por vez, com até 64 caracteres. Hífens e apóstrofos também são aceitos." }
-          : status === 404
-            ? { title: "Palavra não encontrada", message: "Confira a grafia ou tente outra forma da palavra." }
-            : { title: "Dicionário indisponível", message: "Tente pesquisar novamente em instantes." };
-        setLookupNotice({ term: inputTerm, ...notice });
+        setLookupNotice(dictionaryNotice(inputTerm, error));
         setTerm(inputTerm);
         return null;
       });
@@ -160,29 +159,17 @@ export function ReadingPage() {
       }
       setResult(word);
     } catch {
-      setLookupNotice({ term: inputTerm, title: "Consulta não salva", message: "Não foi possível registrar a palavra na sessão. Tente novamente." });
+      setLookupNotice({
+        term: inputTerm,
+        title: "Consulta não salva",
+        message:
+          "Não foi possível registrar a palavra na sessão. Tente novamente.",
+      });
       setTerm(inputTerm);
     } finally {
       setSearching(false);
     }
   }
-  async function updateSuggestions(value: string) {
-    setTerm(value);
-    setActiveSuggestionIndex(-1);
-    if (value.trim().length < 2 || /\s/.test(value)) {
-      setSuggestions([]);
-      return;
-    }
-    setSuggestions(await suggestWords(value).catch(() => []));
-  }
-
-  function chooseSuggestion(suggestion: string) {
-    setTerm(suggestion);
-    setSuggestions([]);
-    setActiveSuggestionIndex(-1);
-    void search({ preventDefault() {} } as FormEvent, suggestion);
-  }
-
   if (ready && active?.endedAt) {
     const duration = formatDuration(
       active.durationSeconds || active.seconds || 0,
@@ -242,9 +229,9 @@ export function ReadingPage() {
               ))}
             </div>
           ) : (
-            <div className="empty-state">
-              Nenhuma palavra pesquisada nesta sessão.
-            </div>
+            <EmptyPrompt>
+              As palavras que você consultar vão aparecer aqui.
+            </EmptyPrompt>
           )}
           <form
             className="finish-reading-form"
@@ -273,7 +260,9 @@ export function ReadingPage() {
                 <div className="page-entry-options">
                   <label
                     className={
-                      pageEntryMode === "count" ? "page-entry-option selected" : "page-entry-option"
+                      pageEntryMode === "count"
+                        ? "page-entry-option selected"
+                        : "page-entry-option"
                     }
                   >
                     <input
@@ -290,7 +279,9 @@ export function ReadingPage() {
                   </label>
                   <label
                     className={
-                      pageEntryMode === "position" ? "page-entry-option selected" : "page-entry-option"
+                      pageEntryMode === "position"
+                        ? "page-entry-option selected"
+                        : "page-entry-option"
                     }
                   >
                     <input
@@ -300,7 +291,10 @@ export function ReadingPage() {
                       checked={pageEntryMode === "position"}
                       onChange={() => {
                         setPageEntryMode("position");
-                        setStoppedAtPage((current) => current || String(activeBook.currentPage));
+                        setStoppedAtPage(
+                          (current) =>
+                            current || String(activeBook.currentPage),
+                        );
                       }}
                     />
                     <span>
@@ -375,7 +369,11 @@ export function ReadingPage() {
               message="O tempo e as pesquisas desta sessão serão descartados."
               confirmLabel="Sair sem salvar"
               onCancel={() => setConfirmAction(null)}
-              onConfirm={() => void discard().then(() => setConfirmAction(null)).catch(() => undefined)}
+              onConfirm={() =>
+                void discard()
+                  .then(() => setConfirmAction(null))
+                  .catch(() => undefined)
+              }
             />
           )}
         </section>
@@ -389,7 +387,11 @@ export function ReadingPage() {
         <section className="reading-session-head">
           <div>
             <span className="eyebrow">SESSÃO DE LEITURA EM ANDAMENTO</span>
-            <h1>{activeBook?.title ? `Você está lendo ${activeBook.title}` : "Sessão de leitura"}</h1>
+            <h1>
+              {activeBook?.title
+                ? `Você está lendo ${activeBook.title}`
+                : "Sessão de leitura"}
+            </h1>
           </div>
           <div className="reading-session-controls">
             <div className="live-timer">
@@ -432,68 +434,13 @@ export function ReadingPage() {
         </section>
         <section className="reading-live-layout">
           <div className="reading-search-column">
-            <div className="search-autocomplete">
-              <form className="search-box" role="search" onSubmit={search}>
-                <input
-                  value={term}
-                  disabled={searching}
-                  onChange={(event) => updateSuggestions(event.target.value)}
-                  placeholder="Qual palavra te parou?"
-                  aria-label="Palavra em inglês"
-                  required
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowDown" && suggestions.length) {
-                      event.preventDefault();
-                      setActiveSuggestionIndex(
-                        (current) => (current + 1) % suggestions.length,
-                      );
-                    }
-                    if (event.key === "ArrowUp" && suggestions.length) {
-                      event.preventDefault();
-                      setActiveSuggestionIndex(
-                        (current) =>
-                          (current - 1 + suggestions.length) %
-                          suggestions.length,
-                      );
-                    }
-                    if (event.key === "Escape") setSuggestions([]);
-                    if (event.key === "Enter" && activeSuggestionIndex >= 0) {
-                      event.preventDefault();
-                      chooseSuggestion(suggestions[activeSuggestionIndex]);
-                    }
-                  }}
-                />
-                <button
-                  className="button search-submit"
-                  type="submit"
-                  disabled={searching}
-                  aria-label="Pesquisar palavra"
-                >
-                  {searching ? (
-                    <span className="button-spinner" aria-hidden="true" />
-                  ) : (
-                    <Search aria-hidden="true" />
-                  )}
-                </button>
-              </form>
-              {suggestions.length > 0 && (
-                <div className="suggestion-list" role="listbox">
-                  {suggestions.map((suggestion) => (
-                    <button
-                      type="button"
-                      className="suggestion-option"
-                      key={suggestion}
-                      onClick={() => chooseSuggestion(suggestion)}
-                      aria-selected={
-                        suggestions[activeSuggestionIndex] === suggestion
-                      }
-                    >
-                      {suggestion}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <DictionarySearch
+              value={term}
+              onChange={setTerm}
+              onSearch={search}
+              busy={searching}
+              placeholder="Qual palavra te parou?"
+            />
             <div id="search-result">
               {searching && (
                 <div className="search-loading" role="status">
@@ -502,82 +449,39 @@ export function ReadingPage() {
                 </div>
               )}
               {result ? (
-                <article className="result-card">
-                  <div className="result-top">
-                    <div>
-                      <div className="result-word">{result.term}</div>
-                      <div className="pronunciation">
-                        {result.phonetic
-                          ? `/${result.phonetic}/`
-                          : "Pronúncia indisponível"}
-                      </div>
-                    </div>
-                    {result.partOfSpeech && (
-                      <span className="pos-tag">{result.partOfSpeech}</span>
-                    )}
-                  </div>
-                  <div className="result-divider" />
-                  <div className="result-label">Definição</div>
-                  <div className="definition-text">
-                    {result.definition ||
-                      "Não foi possível carregar a definição agora."}
-                  </div>
-                  {result.usageLabels?.length ? (
-                    <div className="dictionary-detail-row">
-                      <span className="result-label">USO</span>
-                      <div className="dictionary-tags">
-                        {result.usageLabels.map((label) => (
-                          <span key={label}>{label}</span>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                  {result.relatedWords?.length ? (
-                    <div className="dictionary-detail-row">
-                      <span className="result-label">
-                        PALAVRAS RELACIONADAS
-                      </span>
-                      <p className="dictionary-detail-copy">
-                        {result.relatedWords.join(", ")}
-                      </p>
-                    </div>
-                  ) : null}
-                  {result.examples?.length ? (
-                    <div className="dictionary-detail-row">
-                      <span className="result-label">EXEMPLOS</span>
-                      <div className="dictionary-examples">
-                        {result.examples.map((example) => (
-                          <p key={example}>{example}</p>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </article>
+                <DictionaryResult result={result} />
               ) : lookupNotice ? (
-                <article className="result-card" role="status">
-                  <div className="result-top">
-                    <div className="result-word">{lookupNotice.term}</div>
+                <DictionaryFeedback lookupNotice={lookupNotice} />
+              ) : (
+                !searching && (
+                  <div className="panel reading-lookup-empty">
+                    <EmptyPrompt>Digite uma palavra para ver sua definição.</EmptyPrompt>
                   </div>
-                  <div className="result-divider" />
-                  <div className="result-label">{lookupNotice.title}</div>
-                  <p className="definition-text">
-                    {lookupNotice.message}
-                  </p>
-                </article>
-              ) : !searching && (
-                <div className="empty-large empty-state">
-                  A definição da palavra irá aparecer aqui.
-                </div>
+                )
               )}
             </div>
           </div>
           <aside className="reading-session-sidebar">
-            <section className="panel session-panel"><h2>Anotações</h2>
-              <NoteBoard key={active.id} notes={active.notes || []} onAdd={(text) => setState(current => {
-                const session = current.activeReadingSession;
-                if (session?.id !== active.id) throw new Error("Sessão encerrada");
-                return { ...current, activeReadingSession: { ...session, notes: [...(session.notes || []), text] } };
-              })} />
+            <section className="panel session-panel">
+              <h2>Anotações</h2>
+              <NoteBoard
+                key={active.id}
+                notes={active.notes || []}
+                onAdd={(text) =>
+                  setState((current) => {
+                    const session = current.activeReadingSession;
+                    if (session?.id !== active.id)
+                      throw new Error("Sessão encerrada");
+                    return {
+                      ...current,
+                      activeReadingSession: {
+                        ...session,
+                        notes: [...(session.notes || []), text],
+                      },
+                    };
+                  })
+                }
+              />
             </section>
             <div className="panel">
               <div className="side-panel-title">
@@ -607,9 +511,9 @@ export function ReadingPage() {
                     ))}
                 </div>
               ) : (
-                <div className="empty-state">
-                  Nenhuma palavra pesquisada nesta sessão.
-                </div>
+                <EmptyPrompt>
+                  As palavras que você consultar vão aparecer aqui.
+                </EmptyPrompt>
               )}
             </div>
           </aside>
@@ -657,13 +561,11 @@ export function ReadingPage() {
               })}
             </div>
           ) : (
-            <div className="empty-state book-empty-state">
-              <strong>
-                {state.books.length
-                  ? "Você concluiu todos os livros"
-                  : "Você ainda não cadastrou nenhum livro"}
-              </strong>
-            </div>
+            <EmptyPrompt className="reading-library-empty">
+              {state.books.length
+                ? "Você concluiu todos os livros. Cadastre outro título para continuar lendo."
+                : "Cadastre um livro para acompanhar seu progresso."}
+            </EmptyPrompt>
           )}
           {selectedBook && (
             <button
@@ -717,32 +619,33 @@ export function ReadingPage() {
                 new Date(a.createdAt || a.startedAt).getTime(),
             )
             .map((session) => {
-
               return (
                 <article
                   className="history-card"
                   key={session.id || session.createdAt}
                 >
-                  <div className="history-entry"><Link href={`/reading/${encodeURIComponent(session.id)}`}>
-                    <span className="history-date">
-                      <strong>
-                        {new Intl.DateTimeFormat("pt-BR", {
-                          day: "numeric",
-                          month: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        }).format(
-                          new Date(session.createdAt || session.startedAt),
-                        )}
-                      </strong>
-                      <small>
-                        {session.bookId
-                          ? bookById.get(session.bookId)?.title ||
-                            "Livro removido"
-                          : "Sessão de leitura"}
-                        {session.note ? ` · ${session.note}` : ""}
-                      </small>
-                    </span></Link>
+                  <div className="history-entry">
+                    <Link href={`/reading/${encodeURIComponent(session.id)}`}>
+                      <span className="history-date">
+                        <strong>
+                          {new Intl.DateTimeFormat("pt-BR", {
+                            day: "numeric",
+                            month: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }).format(
+                            new Date(session.createdAt || session.startedAt),
+                          )}
+                        </strong>
+                        <small>
+                          {session.bookId
+                            ? bookById.get(session.bookId)?.title ||
+                              "Livro removido"
+                            : "Sessão de leitura"}
+                          {session.note ? ` · ${session.note}` : ""}
+                        </small>
+                      </span>
+                    </Link>
                     <button
                       type="button"
                       className="delete-session-button"
@@ -763,8 +666,10 @@ export function ReadingPage() {
               );
             })
         ) : (
-          <div className="empty-state">
-            Depois da primeira sessão, o resumo e as palavras pesquisadas ficam salvos aqui.
+          <div className="panel reading-history-empty">
+            <EmptyPrompt>
+              Suas sessões de leitura aparecem aqui depois da primeira leitura.
+            </EmptyPrompt>
           </div>
         )}
       </div>
@@ -774,7 +679,11 @@ export function ReadingPage() {
           message="Esta sessão e suas pesquisas serão removidas deste navegador."
           confirmLabel="Apagar sessão"
           onCancel={() => setConfirmAction(null)}
-          onConfirm={() => void remove(confirmAction).then(() => setConfirmAction(null)).catch(() => undefined)}
+          onConfirm={() =>
+            void remove(confirmAction)
+              .then(() => setConfirmAction(null))
+              .catch(() => undefined)
+          }
         />
       )}
       {bookToDelete && (
@@ -783,7 +692,11 @@ export function ReadingPage() {
           message={`O livro "${state.books.find((book) => book.id === bookToDelete)?.title || "selecionado"}" e seu progresso serão removidos.`}
           confirmLabel="Excluir livro"
           onCancel={() => setBookToDelete(null)}
-          onConfirm={() => void deleteBook(bookToDelete).then(() => setBookToDelete(null)).catch(() => undefined)}
+          onConfirm={() =>
+            void deleteBook(bookToDelete)
+              .then(() => setBookToDelete(null))
+              .catch(() => undefined)
+          }
         />
       )}
     </section>

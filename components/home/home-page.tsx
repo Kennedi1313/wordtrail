@@ -1,12 +1,18 @@
 "use client";
 
+import { QuickLookup } from "./quick-lookup";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useWordtrail } from "@/hooks/use-wordtrail";
 import { WordCountBadge } from "@/components/shared/stat-cards";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { GoalCard } from "@/components/shared/goal-card";
 import { StartCard } from "@/components/shared/start-card";
-import { localReadingDate, readingGoalStreak, readingMinutesByDate } from "@/services/reading-stats";
+import {
+  localReadingDate,
+  readingGoalStreak,
+  readingMinutesByDate,
+} from "@/services/reading-stats";
 
 export function HomePage() {
   const { state, settings, ready, dueWords } = useWordtrail();
@@ -14,7 +20,8 @@ export function HomePage() {
     if (!ready) return [];
     const unique = new Map<string, (typeof state.words)[number]>();
     state.words.forEach((word) => {
-      const key = word.normalized.trim().toLowerCase() || word.term.trim().toLowerCase();
+      const key =
+        word.normalized.trim().toLowerCase() || word.term.trim().toLowerCase();
       if (!unique.has(key)) unique.set(key, word);
     });
     return [...unique.values()];
@@ -37,7 +44,10 @@ export function HomePage() {
   const recentActivity = useMemo(() => {
     if (!ready) return [];
     const definitions = new Map(
-      words.map((word) => [word.normalized.trim().toLowerCase(), word.definition]),
+      words.map((word) => [
+        word.normalized.trim().toLowerCase(),
+        word.definition,
+      ]),
     );
     const sessions = [
       ...state.readingSessions,
@@ -49,7 +59,8 @@ export function HomePage() {
         at: lookup.at,
         term: lookup.term,
         definition:
-          lookup.definition || definitions.get(lookup.normalized.trim().toLowerCase()),
+          lookup.definition ||
+          definitions.get(lookup.normalized.trim().toLowerCase()),
       })),
     );
     const latestLookups = [...lookups]
@@ -105,6 +116,7 @@ export function HomePage() {
           }
         />
       </section>
+      <QuickLookup />
       <section className="stats-row">
         <div className="stat-card stat-card-home">
           <strong className="stat-icon stat-value">{words.length}</strong>
@@ -145,21 +157,22 @@ export function HomePage() {
               </div>
             ) : words.length ? (
               words.slice(0, 5).map((word) => (
-                <div className="word-row" key={word.normalized.trim().toLowerCase() || word.term.trim().toLowerCase()}>
+                <div
+                  className="word-row"
+                  key={
+                    word.normalized.trim().toLowerCase() ||
+                    word.term.trim().toLowerCase()
+                  }
+                >
                   <div className="word-meta">
                     <strong>{word.term}</strong>
-                    <small>
-                      {word.definition || "Definição indisponível"}
-                    </small>
+                    <small>{word.definition || "Definição indisponível"}</small>
                   </div>
                   <WordCountBadge count={word.lookups} />
                 </div>
               ))
             ) : (
-              <div className="empty-state">
-                Pesquise algo que encontrou no livro e seu vocabulário vai
-                crescendo.
-              </div>
+              <EmptyPrompt>As palavras que você pesquisar durante a leitura aparecem aqui.</EmptyPrompt>
             )}
           </div>
         </div>
@@ -184,14 +197,18 @@ export function HomePage() {
                     month: "long",
                   }).format(new Date(item.at));
                   return (
-                    <div className="activity-item" key={`${item.kind}-${item.at}-${index}`}>
+                    <div
+                      className="activity-item"
+                      key={`${item.kind}-${item.at}-${index}`}
+                    >
                       <span className="activity-dot" />
                       <div>
                         {item.kind === "lookup" ? (
                           <>
                             <strong>Você pesquisou {item.term}</strong>
                             <small>
-                              {item.definition || "Definição indisponível"} · {date}
+                              {item.definition || "Definição indisponível"} ·{" "}
+                              {date}
                             </small>
                           </>
                         ) : (
@@ -203,7 +220,8 @@ export function HomePage() {
                                   item.session.durationSeconds || 0,
                                   (item.session.minutes || 0) * 60,
                                 ) / 60,
-                              )} min · {item.session.pages || 0} páginas de leitura
+                              )}{" "}
+                              min · {item.session.pages || 0} páginas de leitura
                             </strong>
                             <small>{date}</small>
                           </>
@@ -214,9 +232,7 @@ export function HomePage() {
                 })}
               </div>
             ) : (
-              <div className="empty-state">
-                Sua atividade vai aparecer aqui assim que você começar.
-              </div>
+              <EmptyPrompt>Suas pesquisas e sessões recentes aparecem aqui.</EmptyPrompt>
             )}
           </div>
         </div>

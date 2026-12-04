@@ -3,6 +3,7 @@ import { FormModal, FormField } from "@/components/shared/form-modal";
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { ArrowUpRight, MessageCircle, Plus, Users, X } from "lucide-react";
 import {
   ClubMember,
@@ -137,7 +138,10 @@ export function ClubForum({
               <span className="club-thread-copy">
                 <strong>{post.title}</strong>
                 <small>
-                  {members.find(member => member.user_id === post.author_id)?.reading_profile?.displayName || (post.author_id === userId ? "Você" : "Participante")} ·{" "}
+                  {members.find((member) => member.user_id === post.author_id)
+                    ?.reading_profile?.displayName ||
+                    (post.author_id === userId ? "Você" : "Participante")}{" "}
+                  ·{" "}
                   {new Date(post.created_at).toLocaleDateString("pt-BR", {
                     day: "numeric",
                     month: "short",
@@ -152,9 +156,7 @@ export function ClubForum({
             </Link>
           ))
         ) : (
-          <div className="empty-state">
-            Nenhuma conversa ainda. Seja a primeira pessoa a publicar.
-          </div>
+          <EmptyPrompt>As conversas do clube aparecem aqui.</EmptyPrompt>
         )}
       </div>
     </section>

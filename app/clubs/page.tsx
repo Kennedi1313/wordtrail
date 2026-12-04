@@ -1,5 +1,9 @@
 "use client";
-import { SuccessToast, useSuccessToast } from "@/components/shared/success-toast";
+import {
+  SuccessToast,
+  useSuccessToast,
+} from "@/components/shared/success-toast";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Crown, Hash, Plus, Users } from "lucide-react";
@@ -56,10 +60,15 @@ export default function ClubsPage() {
       return;
     }
     try {
-      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, profile));
+      await syncClubReadingProfile(
+        userId,
+        buildClubReadingProfile(state, settings, profile),
+      );
       toast.show("Clube criado.");
     } catch {
-      setMessage("Clube criado, mas não foi possível sincronizar seu perfil de leitura.");
+      setMessage(
+        "Clube criado, mas não foi possível sincronizar seu perfil de leitura.",
+      );
     }
   }
   function handleJoin(event: FormEvent) {
@@ -83,10 +92,15 @@ export default function ClubsPage() {
       return;
     }
     try {
-      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, profile));
+      await syncClubReadingProfile(
+        userId,
+        buildClubReadingProfile(state, settings, profile),
+      );
       setMessage("Você entrou no clube.");
     } catch {
-      setMessage("Você entrou no clube, mas não foi possível sincronizar seu perfil de leitura.");
+      setMessage(
+        "Você entrou no clube, mas não foi possível sincronizar seu perfil de leitura.",
+      );
     }
   }
   return (
@@ -96,7 +110,11 @@ export default function ClubsPage() {
         <h1>Clubes do livro</h1>
       </section>
       <div className="club-actions">
-        <form className="panel club-form" onSubmit={handleCreate}>
+        <form
+          className="panel club-form"
+          id="create-club-form"
+          onSubmit={handleCreate}
+        >
           <div className="club-form-heading">
             <span className="club-form-icon">
               <Plus size={20} />
@@ -165,42 +183,49 @@ export default function ClubsPage() {
           <span className="loading-spinner" aria-hidden="true" />
           <span>Carregando seus clubes…</span>
         </div>
-      ) : (
-      <div className="book-library-grid">
-        {clubs.map(({ club, members }) => {
-          const mine = members.find((member) => member.user_id === userId);
-          return (
-            <Link
-              className="book-library-card club-card-link"
-              href={`/clubs/${club.id}`}
-              key={club.id}
-            >
-              <div className="book-library-card-top">
-                <span className="book-status-dot" />
-                <span className="book-status">
-                  {mine?.role === "admin" ? "Admin" : "Participante"}
-                </span>
-                <span className="club-list-role-icon">
-                  {mine?.role === "admin" ? (
-                    <Crown size={15} />
-                  ) : (
-                    <Users size={15} />
-                  )}
-                </span>
-              </div>
-              <h3>{club.name}</h3>
-              <div className="club-list-card-footer">
-                <span className="club-card-open">
-                  Abrir clube <ArrowUpRight size={16} />
-                </span>
-              </div>
-              <span className="book-language-label">
+      ) : clubs.length ? (
+        <div className="book-library-grid">
+          {clubs.map(({ club, members }) => {
+            const mine = members.find((member) => member.user_id === userId);
+            return (
+              <Link
+                className="book-library-card club-card-link"
+                href={`/clubs/${club.id}`}
+                key={club.id}
+              >
+                <div className="book-library-card-top">
+                  <span className="book-status-dot" />
+                  <span className="book-status">
+                    {mine?.role === "admin" ? "Admin" : "Participante"}
+                  </span>
+                  <span className="club-list-role-icon">
+                    {mine?.role === "admin" ? (
+                      <Crown size={15} />
+                    ) : (
+                      <Users size={15} />
+                    )}
+                  </span>
+                </div>
+                <h3>{club.name}</h3>
+                <div className="club-list-card-footer">
+                  <span className="club-card-open">
+                    Abrir clube <ArrowUpRight size={16} />
+                  </span>
+                </div>
+                <span className="book-language-label">
                   <span>{members.length} participantes</span>
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="panel club-list-empty">
+          <EmptyPrompt>
+            Seus clubes aparecem aqui quando você criar um ou aceitar um
+            convite.
+          </EmptyPrompt>
+        </div>
       )}
     </section>
   );

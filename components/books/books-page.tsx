@@ -6,6 +6,7 @@ import { FormEvent, useMemo, useState } from "react";
 import { BookOpen, CheckCircle2, Library, Plus, Trash2 } from "lucide-react";
 import { Book } from "@/types/domain";
 import { useWordtrail } from "@/hooks/use-wordtrail";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { ConfirmModal } from "@/components/shared/confirm-modal";
 
 type BookFilter = "reading" | "finished" | "all";
@@ -325,8 +326,8 @@ export function BooksPage() {
             ))}
           </div>
         ) : (
-          <div className="empty-state book-empty-state">
-            {emptyMessage.body}
+          <div className="panel books-empty-panel">
+            <EmptyPrompt>{emptyMessage.body}</EmptyPrompt>
           </div>
         )}
       </section>

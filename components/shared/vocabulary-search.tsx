@@ -1,7 +1,8 @@
 "use client";
+import { SearchField } from "@/components/shared/search-field";
 
 import { FormEvent, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+
 import { Word } from "@/types/domain";
 
 export function VocabularySearch({
@@ -40,8 +41,7 @@ export function VocabularySearch({
 
   return (
     <div className="search-autocomplete vocabulary-search">
-      <form className="search-box" role="search" onSubmit={submit}>
-        <input
+      <SearchField onSubmit={submit} submitLabel="Pesquisar no vocabulário"
           value={value}
           onChange={(event) => {
             setValue(event.target.value);
@@ -50,16 +50,7 @@ export function VocabularySearch({
           onFocus={() => setOpen(true)}
           placeholder="Pesquisar no seu vocabulário..."
           aria-label="Pesquisar no vocabulário"
-        />
-        <button
-          className="button search-submit"
-          type="submit"
-          aria-label="Pesquisar no vocabulário"
-          title="Pesquisar"
-        >
-          <Search aria-hidden="true" />
-        </button>
-      </form>
+         />
       {open && suggestions.length > 0 && (
         <div className="suggestion-list" role="listbox">
           {suggestions.map((word) => (

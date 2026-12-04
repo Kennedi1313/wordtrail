@@ -4,6 +4,7 @@ import { GoalCard } from "@/components/shared/goal-card";
 import { StartCard } from "@/components/shared/start-card";
 import { formatReviewTime } from "@/services/practice-service";
 import Link from "next/link";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 
 export function PracticeSetup({
   words,
@@ -38,8 +39,7 @@ export function PracticeSetup({
               onClick={onStart}
               disabled={disabled}
             >
-              <Play />{" "}
-              Começar a jogar
+              <Play /> Começar a jogar
             </button>
           }
         >
@@ -51,13 +51,16 @@ export function PracticeSetup({
               <Clock3 /> <strong>5</strong> min
             </span>
           </div>
-          {disabled && (
-            <p className="practice-unlock-note">
-              {!words ? "Salve uma palavra com definição para começar." :
-                !dueTotal && nextReviewAt ? `Próxima revisão em ${formatReviewTime(new Date(nextReviewAt).toISOString())}.` :
-                "Use flashcards ou salve outra palavra com definição para jogar múltipla escolha."}
-            </p>
-          )}
+          {disabled &&
+            (!words ? (
+              <EmptyPrompt>Salve uma palavra com definição para começar a praticar.</EmptyPrompt>
+            ) : (
+              <p className="practice-unlock-note">
+                {!dueTotal && nextReviewAt
+                  ? `Próxima revisão em ${formatReviewTime(new Date(nextReviewAt).toISOString())}.`
+                  : "Use flashcards ou salve outra palavra com definição para jogar múltipla escolha."}
+              </p>
+            ))}
         </StartCard>
         <GoalCard
           title="Revisões de hoje"

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { EmptyPrompt } from "@/components/shared/empty-prompt";
 import { useParams } from "next/navigation";
 import { useWordtrail } from "@/hooks/use-wordtrail";
 import { StatCards, WordCountBadge } from "@/components/shared/stat-cards";
@@ -121,9 +122,7 @@ export default function SessionDetails() {
               })}
             </div>
           ) : (
-            <p className="empty-state">
-              Nenhuma palavra pesquisada nesta sessão.
-            </p>
+            <EmptyPrompt>Esta sessão não teve consultas ao dicionário.</EmptyPrompt>
           )}
         </section>
       </div>
