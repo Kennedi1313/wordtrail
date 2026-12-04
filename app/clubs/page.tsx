@@ -1,4 +1,5 @@
 "use client";
+import { SuccessToast, useSuccessToast } from "@/components/shared/success-toast";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Crown, Hash, Plus, Users } from "lucide-react";
@@ -16,13 +17,15 @@ import {
 
 type ClubView = { club: Club; members: ClubMember[] };
 export default function ClubsPage() {
-  const { userId, state, settings, displayName, ready } = useWordtrail();
+  const { userId, state, settings, profile, ready } = useWordtrail();
   const [clubs, setClubs] = useState<ClubView[]>([]);
   const [clubsLoaded, setClubsLoaded] = useState(false);
   const [name, setName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [pendingInviteCode, setPendingInviteCode] = useState("");
   const [message, setMessage] = useState("");
+  const toast = useSuccessToast();
+
   async function refresh() {
     if (!userId) return;
     setClubsLoaded(false);
@@ -37,6 +40,8 @@ export default function ClubsPage() {
   }, [userId]);
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
+    setMessage("");
+    toast.clear();
     if (!userId) return setMessage("Faça login para criar um clube.");
     try {
       await createClub({ name });
@@ -51,8 +56,8 @@ export default function ClubsPage() {
       return;
     }
     try {
-      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, displayName));
-      setMessage("Clube criado.");
+      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, profile));
+      toast.show("Clube criado.");
     } catch {
       setMessage("Clube criado, mas não foi possível sincronizar seu perfil de leitura.");
     }
@@ -78,7 +83,7 @@ export default function ClubsPage() {
       return;
     }
     try {
-      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, displayName));
+      await syncClubReadingProfile(userId, buildClubReadingProfile(state, settings, profile));
       setMessage("Você entrou no clube.");
     } catch {
       setMessage("Você entrou no clube, mas não foi possível sincronizar seu perfil de leitura.");
@@ -89,7 +94,6 @@ export default function ClubsPage() {
       <section className="page-intro">
         <span className="eyebrow">LEITURA EM GRUPO</span>
         <h1>Clubes do livro</h1>
-        <p>Crie um grupo, convide pessoas e acompanhe a leitura juntos.</p>
       </section>
       <div className="club-actions">
         <form className="panel club-form" onSubmit={handleCreate}>
@@ -137,6 +141,7 @@ export default function ClubsPage() {
           </button>
         </form>
       </div>
+      <SuccessToast text={toast.text} />
       {message && <p className="result-status">{message}</p>}
       {pendingInviteCode && (
         <ConfirmModal
@@ -150,7 +155,6 @@ export default function ClubsPage() {
       <div className="club-list-heading">
         <div>
           <h2>Seus clubes</h2>
-          <p>Continue a conversa e acompanhe a leitura.</p>
         </div>
         <span className="club-list-count">
           {clubs.length} {clubs.length === 1 ? "clube" : "clubes"}
@@ -185,17 +189,13 @@ export default function ClubsPage() {
                 </span>
               </div>
               <h3>{club.name}</h3>
-              <p>
-                Clube de leitura
-              </p>
               <div className="club-list-card-footer">
-                <span>{members.length} participantes</span>
                 <span className="club-card-open">
                   Abrir clube <ArrowUpRight size={16} />
                 </span>
               </div>
               <span className="book-language-label">
-                <Hash size={13} /> {club.invite_code}
+                  <span>{members.length} participantes</span>
               </span>
             </Link>
           );

@@ -1,15 +1,9 @@
 "use client";
+import { FormModal, FormField } from "@/components/shared/form-modal";
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  MessageCircle,
-  Plus,
-  Send,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, MessageCircle, Plus, Users, X } from "lucide-react";
 import {
   ClubMember,
   ClubPost,
@@ -79,7 +73,6 @@ export function ClubForum({
           </span>
           <div>
             <h2>Tópicos do fórum</h2>
-            <p>Abra uma conversa ou comece uma nova.</p>
           </div>
         </div>
         <div className="club-forum-tools">
@@ -100,74 +93,35 @@ export function ClubForum({
         </div>
       </header>
       {isComposerOpen && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onClick={() => setIsComposerOpen(false)}
+        <FormModal
+          context="FÓRUM DO CLUBE"
+          title="Nova conversa"
+          onClose={() => setIsComposerOpen(false)}
+          onSubmit={submitPost}
+          submitLabel="Publicar conversa"
         >
-          <section
-            className="modal club-new-conversation-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="club-new-conversation-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div>
-                <span className="eyebrow">FÓRUM DO CLUBE</span>
-                <h2 id="club-new-conversation-title">Nova conversa</h2>
-              </div>
-              <button
-                className="modal-close"
-                type="button"
-                onClick={() => setIsComposerOpen(false)}
-                aria-label="Fechar"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form className="club-composer" onSubmit={submitPost}>
-              <div className="club-composer-heading">
-                <span>Compartilhe uma ideia, dúvida ou trecho favorito.</span>
-              </div>
-              <label className="club-composer-field">
-                <span>Título da conversa</span>
-                <input
-                  className="field"
-                  placeholder="Ex.: O que acharam do capítulo?"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  autoFocus
-                  required
-                />
-              </label>
-              <label className="club-composer-field">
-                <span>Sua mensagem</span>
-                <textarea
-                  className="field club-textarea"
-                  placeholder="Escreva sua mensagem…"
-                  value={body}
-                  onChange={(event) => setBody(event.target.value)}
-                  required
-                />
-              </label>
-              {error && <p className="result-status error">{error}</p>}
-              <div className="club-composer-actions">
-                <span>Todo mundo do clube poderá responder.</span>
-                <div>
-                  <button
-                    className="button club-send-button"
-                    type="submit"
-                    aria-label="Publicar conversa"
-                  >
-                    <Send size={17} />
-                    <span>Publicar</span>
-                  </button>
-                </div>
-              </div>
-            </form>
-          </section>
-        </div>
+          <FormField label="Título da conversa">
+            <input
+              className="field"
+              placeholder="Ex.: O que acharam do capítulo?"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              autoFocus
+              required
+            />
+          </FormField>
+          <FormField label="Sua mensagem">
+            <textarea
+              className="field club-textarea"
+              placeholder="Escreva sua mensagem…"
+              value={body}
+              onChange={(event) => setBody(event.target.value)}
+              required
+            />
+          </FormField>
+          {error && <p className="result-status error">{error}</p>}
+          <small>Todo mundo do clube poderá responder.</small>
+        </FormModal>
       )}
       {error && !isComposerOpen && (
         <p className="result-status error">{error}</p>
@@ -183,13 +137,12 @@ export function ClubForum({
               <span className="club-thread-copy">
                 <strong>{post.title}</strong>
                 <small>
-                  {post.author_id === userId ? "Você" : "Participante"} ·{" "}
+                  {members.find(member => member.user_id === post.author_id)?.reading_profile?.displayName || (post.author_id === userId ? "Você" : "Participante")} ·{" "}
                   {new Date(post.created_at).toLocaleDateString("pt-BR", {
                     day: "numeric",
                     month: "short",
                   })}
                 </small>
-                <small className="club-thread-preview">{post.body}</small>
               </span>
               <span className="club-thread-replies">
                 <MessageCircle size={14} />{" "}

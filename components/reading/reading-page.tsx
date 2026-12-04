@@ -1,5 +1,7 @@
 "use client";
 
+import { NoteBoard } from "./note-board";
+import { HttpError } from "@/lib/api/client";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useReadingSession } from "@/hooks/use-reading-session";
 import { useWordtrail } from "@/hooks/use-wordtrail";
@@ -73,7 +75,7 @@ export function ReadingPage() {
   const [result, setResult] = useState<Partial<Word> | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
-  const [searchError, setSearchError] = useState("");
+  const [lookupNotice, setLookupNotice] = useState<{ term: string; title: string; message: string } | null>(null);
   const [searching, setSearching] = useState(false);
   const [selectedBookId, setSelectedBookId] = useState(
     () => searchParams.get("book") || "",
@@ -121,16 +123,27 @@ export function ReadingPage() {
 
   async function search(event: FormEvent, requestedTerm = term) {
     event.preventDefault();
-    setSearchError("");
     const inputTerm = requestedTerm.trim().replace(/\s+/g, " ");
     if (!inputTerm) return;
     setTerm("");
     setResult(null);
+    setLookupNotice(null);
     setSuggestions([]);
     setActiveSuggestionIndex(-1);
     setSearching(true);
     try {
-      const dictionary = (await lookupWord(inputTerm)) || {};
+      const dictionary = await lookupWord(inputTerm).catch((error: unknown) => {
+        const status = error instanceof HttpError ? error.status : undefined;
+        const notice = status === 400
+          ? { title: "Confira a busca", message: "Digite uma palavra em inglês por vez, com até 64 caracteres. Hífens e apóstrofos também são aceitos." }
+          : status === 404
+            ? { title: "Palavra não encontrada", message: "Confira a grafia ou tente outra forma da palavra." }
+            : { title: "Dicionário indisponível", message: "Tente pesquisar novamente em instantes." };
+        setLookupNotice({ term: inputTerm, ...notice });
+        setTerm(inputTerm);
+        return null;
+      });
+      if (!dictionary) return;
       const word = {
         ...dictionary,
         term: dictionary.term || inputTerm,
@@ -146,13 +159,9 @@ export function ReadingPage() {
         await trackLookup(saved);
       }
       setResult(word);
-    } catch (error) {
-      setResult(null);
-      setSearchError(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível pesquisar esta palavra agora.",
-      );
+    } catch {
+      setLookupNotice({ term: inputTerm, title: "Consulta não salva", message: "Não foi possível registrar a palavra na sessão. Tente novamente." });
+      setTerm(inputTerm);
     } finally {
       setSearching(false);
     }
@@ -234,8 +243,7 @@ export function ReadingPage() {
             </div>
           ) : (
             <div className="empty-state">
-              Nenhuma palavra pesquisada nesta sessão — e tudo bem, você leu do
-              seu jeito.
+              Nenhuma palavra pesquisada nesta sessão.
             </div>
           )}
           <form
@@ -305,9 +313,6 @@ export function ReadingPage() {
             )}
             {pageEntryMode === "position" && activeBook ? (
               <label>
-                <span className="input-label">
-                  Em qual página você parou? (opcional)
-                </span>
                 <small className="field-hint">
                   Progresso registrado: página {activeBook.currentPage} de{" "}
                   {activeBook.totalPages}.
@@ -326,12 +331,6 @@ export function ReadingPage() {
               </label>
             ) : (
               <label>
-                <span className="input-label">
-                  Quantas páginas você leu? (opcional)
-                </span>
-                <small className="field-hint">
-                  Progresso registrado: insira quantas páginas você leu agora.
-                </small>
                 <input
                   className="field"
                   type="number"
@@ -390,11 +389,7 @@ export function ReadingPage() {
         <section className="reading-session-head">
           <div>
             <span className="eyebrow">SESSÃO DE LEITURA EM ANDAMENTO</span>
-            <h1>Vai no seu ritmo</h1>
-            <p>
-              Deixa essa tela do lado do seu livro. O cronômetro continua
-              enquanto você lê.
-            </p>
+            <h1>{activeBook?.title ? `Você está lendo ${activeBook.title}` : "Sessão de leitura"}</h1>
           </div>
           <div className="reading-session-controls">
             <div className="live-timer">
@@ -506,9 +501,6 @@ export function ReadingPage() {
                   <span>Pesquisando palavra…</span>
                 </div>
               )}
-              {searchError && (
-                <div className="error-message">{searchError}</div>
-              )}
               {result ? (
                 <article className="result-card">
                   <div className="result-top">
@@ -561,17 +553,35 @@ export function ReadingPage() {
                     </div>
                   ) : null}
                 </article>
-              ) : (
+              ) : lookupNotice ? (
+                <article className="result-card" role="status">
+                  <div className="result-top">
+                    <div className="result-word">{lookupNotice.term}</div>
+                  </div>
+                  <div className="result-divider" />
+                  <div className="result-label">{lookupNotice.title}</div>
+                  <p className="definition-text">
+                    {lookupNotice.message}
+                  </p>
+                </article>
+              ) : !searching && (
                 <div className="empty-large empty-state">
-                  Digite a palavra que encontrou e volte pro livro.
+                  A definição da palavra irá aparecer aqui.
                 </div>
               )}
             </div>
           </div>
           <aside className="reading-session-sidebar">
+            <section className="panel session-panel"><h2>Anotações</h2>
+              <NoteBoard key={active.id} notes={active.notes || []} onAdd={(text) => setState(current => {
+                const session = current.activeReadingSession;
+                if (session?.id !== active.id) throw new Error("Sessão encerrada");
+                return { ...current, activeReadingSession: { ...session, notes: [...(session.notes || []), text] } };
+              })} />
+            </section>
             <div className="panel">
               <div className="side-panel-title">
-                <h3>Palavras desta sessão</h3>
+                <h3>Palavras pesquisadas</h3>
                 <span className="word-count">
                   {active.lookups.length} pesquisa
                   {active.lookups.length === 1 ? "" : "s"}
@@ -598,7 +608,7 @@ export function ReadingPage() {
                 </div>
               ) : (
                 <div className="empty-state">
-                  consultar durante esta leitura aparecem aqui.
+                  Nenhuma palavra pesquisada nesta sessão.
                 </div>
               )}
             </div>
@@ -612,17 +622,11 @@ export function ReadingPage() {
     <section>
       <section className="page-intro">
         <span className="eyebrow">SEU TEMPO COM OS LIVROS</span>
-        <h1>Uma leitura de cada vez</h1>
       </section>
       <section className="home-grid">
         <div className="reading-library-card">
           <div className="reading-start-copy">
-            <span className="eyebrow">HORA DE LEITURA</span>
-            <h2>Qual livro você quer continuar?</h2>
-            <p>
-              Escolha um livro em andamento ou cadastre um novo para acompanhar
-              seu progresso.
-            </p>
+            <h2>O que você quer ler hoje?</h2>
           </div>
           {availableBooks.length ? (
             <div className="book-picker-list">
@@ -713,13 +717,13 @@ export function ReadingPage() {
                 new Date(a.createdAt || a.startedAt).getTime(),
             )
             .map((session) => {
-              const lookups = session.lookups || [];
+
               return (
-                <details
+                <article
                   className="history-card"
                   key={session.id || session.createdAt}
                 >
-                  <summary>
+                  <div className="history-entry"><Link href={`/reading/${encodeURIComponent(session.id)}`}>
                     <span className="history-date">
                       <strong>
                         {new Intl.DateTimeFormat("pt-BR", {
@@ -738,7 +742,7 @@ export function ReadingPage() {
                           : "Sessão de leitura"}
                         {session.note ? ` · ${session.note}` : ""}
                       </small>
-                    </span>
+                    </span></Link>
                     <button
                       type="button"
                       className="delete-session-button"
@@ -752,65 +756,10 @@ export function ReadingPage() {
                       <Trash2 aria-hidden="true" />
                     </button>
                     <span className="history-chevron" aria-hidden="true">
-                      ⌄
+                      ›
                     </span>
-                  </summary>
-                  <div className="history-insights">
-                    <div>
-                      <strong>
-                        {formatDuration(
-                          session.durationSeconds || session.seconds || 0,
-                        )}
-                      </strong>
-                      <small>tempo lido</small>
-                    </div>
-                    <div>
-                      <strong>{lookups.length}</strong>
-                      <small>
-                        {lookups.length === 1 ? "pesquisa" : "pesquisas"}
-                      </small>
-                    </div>
-                    <div>
-                      <strong>{session.pages || 0}</strong>
-                      <small>páginas</small>
-                    </div>
                   </div>
-                  {lookups.length ? (
-                    <div className="history-lookups">
-                      {[
-                        ...new Map(
-                          lookups.map((lookup) => [lookup.normalized, lookup]),
-                        ).values(),
-                      ].map((lookup) => {
-                        const count = lookups.filter(
-                          (item) => item.normalized === lookup.normalized,
-                        ).length;
-                        const savedWord =
-                          session.pendingWords?.[lookup.normalized] ||
-                          session.wordSnapshots?.[lookup.normalized] ||
-                          state.words.find(
-                            (word) => word.normalized === lookup.normalized,
-                          );
-                        const definition = savedWord?.definition;
-                        return (
-                          <div className="word-row" key={lookup.normalized}>
-                            <div className="word-meta">
-                              <strong>{lookup.term}</strong>
-                              <small>
-                                {definition || "Definição indisponível"}
-                              </small>
-                            </div>
-                            <WordCountBadge count={count} />
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="history-empty">
-                      Nenhuma palavra pesquisada nesta sessão.
-                    </p>
-                  )}
-                </details>
+                </article>
               );
             })
         ) : (

@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileAvatar } from "@/components/shared/profile-avatar";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ import {
 
 export default function ClubMembersPage() {
   const { id } = useParams<{ id: string }>();
-  const { userId, state, settings, displayName } = useWordtrail();
+  const { userId, state, settings, profile } = useWordtrail();
   const [club, setClub] = useState<Club | null>(null);
   const [members, setMembers] = useState<ClubMember[]>([]);
   const [selected, setSelected] = useState<ClubMember | null>(null);
@@ -47,7 +48,7 @@ export default function ClubMembersPage() {
     );
   if (!club || !userId) return <main aria-busy="true" />;
   const ranking = [...members].sort((a, b) => b.pages_read - a.pages_read);
-  const ownProfile = buildClubReadingProfile(state, settings, displayName);
+  const ownProfile = buildClubReadingProfile(state, settings, profile);
   const profileFor = (member: ClubMember): ClubReadingProfile =>
     member.user_id === userId
       ? ownProfile
@@ -99,9 +100,7 @@ export default function ClubMembersPage() {
               type="button"
               onClick={() => setSelected(member)}
             >
-              <div className={`club-member-avatar club-avatar-${index % 4}`}>
-                {profile.displayName.slice(0, 1).toUpperCase()}
-              </div>
+              <ProfileAvatar className={`club-member-avatar club-avatar-${index % 4}`} name={profile.displayName} photoUrl={profile.photoUrl} />
               <div className="club-member-card-heading">
                 <span className="eyebrow">
                   {member.role === "admin" ? (
@@ -113,7 +112,7 @@ export default function ClubMembersPage() {
                   )}{" "}
                   {member.user_id === userId ? "VOCÊ" : "PARTICIPANTE"}
                 </span>
-                <h3>{profile.displayName}</h3>
+                <h3>{profile.displayName}</h3>{profile.pronouns && <small>{profile.pronouns}</small>}
               </div>
               <ArrowUpRight className="club-member-arrow" size={19} />
               <div className="club-member-card-details">
@@ -199,9 +198,6 @@ export default function ClubMembersPage() {
               </div>
             </div>
             <div className="club-member-modal-book">
-              <span className="club-profile-book-icon">
-                <BookOpen size={21} />
-              </span>
               <div>
                 <span className="eyebrow">ÚLTIMO LIVRO LIDO</span>
                 <strong>

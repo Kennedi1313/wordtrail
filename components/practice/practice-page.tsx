@@ -129,11 +129,6 @@ export function PracticePage() {
           >
             <span className="eyebrow">RODADA CONCLUÍDA</span>
             <h2>Mandou bem nessa pausa!</h2>
-            <p>
-              {practiceSummary.answered
-                ? `Você lembrou ${practiceSummary.correct} de ${practiceSummary.answered} ${practiceSummary.answered === 1 ? "palavra" : "palavras"}. Volta pro seu livro com mais uma vitória no bolso.`
-                : "Rodada encerrada. Quando quiser, você pode tentar de novo."}
-            </p>
             <div className="practice-complete-stats">
               <div>
                 <strong>{practiceSummary.correct}</strong>
@@ -162,7 +157,6 @@ export function PracticePage() {
           {index === null && (
             <section className="page-intro">
               <span className="eyebrow">PAUSA PRA FIXAR</span>
-              <h1>Bora praticar?</h1>
             </section>
           )}
           {index === null && (
@@ -183,12 +177,7 @@ export function PracticePage() {
             <div className="practice-screen">
               <section className="page-intro">
                 <span className="eyebrow">SUA PAUSA DE CINCO MINUTOS</span>
-                <h1>Você consegue</h1>
-                <p>
-                  {mode === "flashcard"
-                    ? "Leia a definição, digite a palavra e confira sua resposta."
-                    : "Pense um pouquinho antes de escolher a resposta."}
-                </p>
+                <h1>Acerte a palavra</h1>
               </section>
               <div className="session-card">
                 <div className="session-top">

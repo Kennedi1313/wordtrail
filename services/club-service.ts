@@ -1,3 +1,4 @@
+import type { PublicProfile } from "@/lib/account-profile";
 import { supabase } from "@/lib/supabase/client";
 import { AppState, UserSettings } from "@/types/domain";
 
@@ -20,6 +21,8 @@ export type ClubMember = {
 };
 export type ClubReadingProfile = {
   displayName: string;
+  photoUrl?: string;
+  pronouns?: string;
   lastBookTitle: string;
   lastBookAuthor: string;
   lastReadAt: string | null;
@@ -59,7 +62,7 @@ function localDateKey(value: string | Date) {
 export function buildClubReadingProfile(
   state: AppState,
   settings: UserSettings,
-  displayName: string,
+  profile: PublicProfile,
 ): ClubReadingProfile {
   const sessions = [...state.readingSessions].sort(
     (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime(),
@@ -81,7 +84,9 @@ export function buildClubReadingProfile(
       ) / 60,
   );
   return {
-    displayName: displayName.trim() || "Leitor",
+    displayName: profile.displayName,
+    photoUrl: profile.photoUrl,
+    pronouns: profile.pronouns,
     lastBookTitle: lastBook?.title || latestSession?.title || "",
     lastBookAuthor: lastBook?.author || "",
     lastReadAt: latestSession?.startedAt || null,

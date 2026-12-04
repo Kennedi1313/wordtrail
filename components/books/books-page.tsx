@@ -1,4 +1,5 @@
 "use client";
+import { FormModal, FormField } from "@/components/shared/form-modal";
 
 import Link from "next/link";
 import { FormEvent, useMemo, useState } from "react";
@@ -160,79 +161,53 @@ function CreateBookModal({
   saving: boolean;
 }) {
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <section
-        className="modal book-create-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="book-create-title"
-        onClick={(event) => event.stopPropagation()}
+    <FormModal
+      context="SUA BIBLIOTECA"
+      title="Adicionar novo livro"
+      onClose={onClose}
+      onSubmit={onCreate}
+      disabled={saving}
+      submitLabel={saving ? "Salvando no servidor…" : "Cadastrar livro"}
+    >
+      <FormField label="Título">
+        <input
+          className="field"
+          placeholder="ex.: The Hobbit"
+          name="title"
+          required
+          autoFocus
+        />
+      </FormField>
+      <FormField
+        label={
+          <>
+            Autor <small>(opcional)</small>
+          </>
+        }
       >
-        <div className="modal-header">
-          <div>
-            <span className="eyebrow">SUA BIBLIOTECA</span>
-            <h2 id="book-create-title">Adicionar novo livro</h2>
-          </div>
-          <button
-            className="modal-close"
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-          >
-            ×
-          </button>
-        </div>
-        <p className="modal-note">
-          Cadastre os dados do livro para acompanhar sua evolução página por
-          página.
-        </p>
-        <form className="new-book-form" onSubmit={onCreate}>
-          <label>
-            <span className="input-label">Título</span>
-            <input
-              className="field"
-              placeholder="ex.: The Hobbit"
-              name="title"
-              required
-              autoFocus
-            />
-          </label>
-          <label>
-            <span className="input-label">
-              Autor <small>(opcional)</small>
-            </span>
-            <input
-              className="field"
-              placeholder="ex.: J. R. R. Tolkien"
-              name="author"
-            />
-          </label>
-          <label>
-            <span className="input-label">Total de páginas</span>
-            <input
-              className="field"
-              type="number"
-              min="1"
-              placeholder="ex.: 310"
-              name="pages"
-              required
-            />
-          </label>
-          <label>
-            <span className="input-label">Idioma do livro</span>
-            <select className="field" name="language" defaultValue="en">
-              <option value="en">Inglês</option>
-              <option value="pt">Português</option>
-            </select>
-          </label>
-          <div className="form-actions">
-            <button className="button" type="submit" disabled={saving}>
-              {saving ? "Salvando no servidor…" : "Cadastrar livro"}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+        <input
+          className="field"
+          placeholder="ex.: J. R. R. Tolkien"
+          name="author"
+        />
+      </FormField>
+      <FormField label="Total de páginas">
+        <input
+          className="field"
+          type="number"
+          min="1"
+          placeholder="ex.: 310"
+          name="pages"
+          required
+        />
+      </FormField>
+      <FormField label="Idioma do livro">
+        <select className="field" name="language" defaultValue="en">
+          <option value="en">Inglês</option>
+          <option value="pt">Português</option>
+        </select>
+      </FormField>
+    </FormModal>
   );
 }
 
@@ -311,7 +286,7 @@ export function BooksPage() {
     <section>
       <section className="page-intro">
         <span className="eyebrow">SUA BIBLIOTECA</span>
-        <h1>Meus livros</h1>
+        <h1>Meus livros e documentos</h1>
       </section>
       <LibrarySummary
         counts={ready ? counts : { reading: 0, finished: 0, all: 0 }}
@@ -368,7 +343,9 @@ export function BooksPage() {
           message={`O livro "${bookToDelete.title}" e seu progresso serão removidos.`}
           confirmLabel="Excluir livro"
           onCancel={() => setBookToDelete(null)}
-          onConfirm={() => void deleteBook(bookToDelete.id).catch(() => undefined)}
+          onConfirm={() =>
+            void deleteBook(bookToDelete.id).catch(() => undefined)
+          }
         />
       )}
     </section>

@@ -136,9 +136,8 @@ export default function ClubDetailPage() {
       <section className="home-grid club-home-grid">
         <StartCard
           className="club-identity-card"
-          eyebrow="CLUBE DE LEITURA"
           title={club.name}
-          description="Converse, acompanhe o ranking e mantenha o grupo por perto."
+          description=""
           children={
             <div className="club-identity-meta">
               <span><Users aria-hidden="true" /> <strong>{members.length}</strong> participantes</span>

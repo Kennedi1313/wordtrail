@@ -57,8 +57,7 @@ export function VocabularyPage() {
     <section>
       <section className="page-intro">
         <span className="eyebrow">SEU VOCABULÁRIO PESSOAL</span>
-        <h1>Palavras que você encontrou</h1>
-        <p>Cada pesquisa vira uma descoberta guardada pra depois.</p>
+        <h1>Palavras que você pesquisou</h1>
       </section>
       <div className="stats-row">
         <div className="stat-card stat-card-home">
@@ -121,7 +120,7 @@ export function VocabularyPage() {
                   <strong>{word.term}</strong>
                   <small>{word.definition || "Definição indisponível"}</small>
                   <div style={{ display: "flex", flexDirection: "row", justifyContent: "space-between", gap: "1rem", marginTop: "0.25rem" }}>
-                    <small style={{ color: "var(--color-highlight)"}}>
+                    <small style={{ color: "var(--color-accent-strong)"}}>
                       {(lastHit ? `Revisada em ${formatReviewTime(lastHit)}` : "")}
                     </small>
                   </div>

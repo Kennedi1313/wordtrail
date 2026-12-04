@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { ReactNode } from "react";
-import { AccountControls } from "@/components/auth/account-controls";
 import { usePathname } from "next/navigation";
-import { useSearchParams } from "next/navigation";
-import { SettingsModal } from "@/components/settings/settings-modal";
+
+
 import { useWordtrail } from "@/hooks/use-wordtrail";
 import { AuthGate } from "@/components/auth/auth-gate";
 import { useEffect, useState } from "react";
 import { readingGoalStreak } from "@/services/reading-stats";
 import { NavIcon } from "@/components/ui/nav-icon";
-import { Menu, Settings, X } from "lucide-react";
+import { CircleUserRound, Menu, X } from "lucide-react";
 
 function LegacySnapshotDialog({
   busy,
@@ -82,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setMenuOpen(false);
     setNavigating(href.split("?")[0] !== pathname);
   };
-  const searchParams = useSearchParams();
+
   const {
     state,
     settings,
@@ -129,12 +128,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="sidebar-header-actions">
             <Link
               className="settings-button"
-              href={`${pathname}?settings=1`}
-              aria-label="Configurações"
-              title="Configurações"
-              onClick={() => setMenuOpen(false)}
+              href="/profile"
+              aria-current={pathname === "/profile" ? "page" : undefined}
+              aria-label="Meu perfil"
+              title="Meu perfil"
+              onClick={() => navigate("/profile")}
             >
-              <Settings aria-hidden="true" />
+              <CircleUserRound aria-hidden="true" />
             </Link>
             <button
               className="icon-button sidebar-close"
@@ -190,11 +190,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             <NavIcon name="clubs" /> Clubes do livro
           </Link>
         </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-account">
-            <AccountControls />
-          </div>
-        </div>
       </aside>
       <main className="main-area">
         <header className="mobile-header">
@@ -240,7 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
         </div>
       </main>
-      {searchParams.get("settings") === "1" && <SettingsModal />}
+
       <AuthGate />
       {legacyDecisionRequired && (
         <LegacySnapshotDialog

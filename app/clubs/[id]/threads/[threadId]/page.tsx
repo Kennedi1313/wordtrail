@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileAvatar } from "@/components/shared/profile-avatar";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
@@ -21,7 +22,7 @@ import {
 export default function ClubThreadPage() {
   const { id, threadId } = useParams<{ id: string; threadId: string }>();
   const router = useRouter();
-  const { userId } = useWordtrail();
+  const { userId, profile } = useWordtrail();
   const [club, setClub] = useState<Club | null>(null);
   const [members, setMembers] = useState<ClubMember[]>([]);
   const [post, setPost] = useState<ClubPost | null>(null);
@@ -34,6 +35,10 @@ export default function ClubThreadPage() {
   const isAdmin = members.some(
     (member) => member.user_id === userId && member.role === "admin",
   );
+
+  function author(id: string) {
+    return id === userId ? profile : members.find(member => member.user_id === id)?.reading_profile;
+  }
 
   async function refresh() {
     const thread = await loadClubThread(id, threadId);
@@ -123,7 +128,7 @@ export default function ClubThreadPage() {
           )}
         </div>
         <p>
-          {post.author_id === userId ? "Você" : "Participante"} ·{" "}
+          {author(post.author_id)?.displayName || "Participante"} ·{" "}
           {new Date(post.created_at).toLocaleDateString("pt-BR", {
             day: "numeric",
             month: "long",
@@ -147,11 +152,9 @@ export default function ClubThreadPage() {
           {replies.map((reply) => (
             <article className="panel club-thread-reply" key={reply.id}>
               <div className="club-thread-original-top">
-                <span className="club-reply-avatar">
-                  {reply.author_id === userId ? "V" : "L"}
-                </span>
+                <ProfileAvatar className="club-reply-avatar" photoUrl={author(reply.author_id)?.photoUrl} name={author(reply.author_id)?.displayName} />
                 <strong>
-                  {reply.author_id === userId ? "Você" : "Participante"}
+                  {author(reply.author_id)?.displayName || "Participante"}
                 </strong>
                 <small>
                   {new Date(reply.created_at).toLocaleDateString("pt-BR", {

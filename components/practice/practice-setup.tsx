@@ -31,7 +31,6 @@ export function PracticeSetup({
       <section className="practice-start-grid">
         <StartCard
           className="practice-game-start-card"
-          eyebrow="SUA PRÓXIMA RODADA"
           title="Pronto para relembrar as palavras?"
           action={
             <button

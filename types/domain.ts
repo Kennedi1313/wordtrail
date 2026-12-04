@@ -30,6 +30,7 @@ export type ReadingSession = {
   title?: string;
   pages: number;
   note?: string;
+  notes?: string[];
   startedAt: string;
   endedAt?: string;
   seconds: number;

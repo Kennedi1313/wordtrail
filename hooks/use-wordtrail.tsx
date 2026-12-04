@@ -31,6 +31,9 @@ import {
   syncClubReadingProfile,
 } from "@/services/club-service";
 
+import type { User } from "@supabase/supabase-js";
+import { readAccountProfile, type AccountProfile } from "@/lib/account-profile";
+
 type WordtrailContextValue = ReturnType<typeof createWordtrailState>;
 const WordtrailContext = createContext<WordtrailContextValue | null>(null);
 
@@ -43,9 +46,9 @@ function createWordtrailState() {
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [ready, setReady] = useState(false);
   const [authReady, setAuthReady] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | undefined>();
-  const [displayName, setDisplayName] = useState("Leitor");
+  const [user, setUser] = useState<User | null>(null);
+  const userId = user?.id || null;
+  const profile = useMemo(() => readAccountProfile(user), [user]);
   const [cloudReady, setCloudReady] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncPending, setSyncPending] = useState(false);
@@ -89,17 +92,8 @@ function createWordtrailState() {
       if (error) throw error;
       const user = data.session?.user;
       const id = user?.id || null;
-      setUserId(id);
-      setUserEmail(user?.email);
+      setUser(user || null);
       setAuthReady(true);
-      setDisplayName(
-        String(
-          user?.user_metadata?.full_name ||
-            user?.user_metadata?.name ||
-            user?.email?.split("@")[0] ||
-            "Leitor",
-        ),
-      );
       if (!id) {
         setLegacySnapshot(null);
         const empty = structuredClone(DEFAULT_STATE);
@@ -142,21 +136,13 @@ function createWordtrailState() {
         setSyncError(error instanceof Error ? error.message : "Não foi possível carregar seus dados do servidor.");
       }
     });
-    const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+      setUser(session?.user || null);
+      if (event === "USER_UPDATED") return;
       setLegacySnapshot(null);
       setCloudReady(false);
       setReady(false);
-      setUserId(session?.user.id || null);
-      setUserEmail(session?.user.email);
       setAuthReady(true);
-      setDisplayName(
-        String(
-          session?.user.user_metadata?.full_name ||
-            session?.user.user_metadata?.name ||
-            session?.user.email?.split("@")[0] ||
-            "Leitor",
-        ),
-      );
       if (!session) {
         setSyncError(null);
         setCloudReady(false);
@@ -205,17 +191,17 @@ function createWordtrailState() {
   }, []);
   useEffect(() => {
     if (!userId || !cloudReady) return;
-    const profile = buildClubReadingProfile(state, settings, displayName);
-    const syncKey = `${userId}:${JSON.stringify(profile)}`;
+    const readingProfile = buildClubReadingProfile(state, settings, profile);
+    const syncKey = `${userId}:${JSON.stringify(readingProfile)}`;
     if (syncedProfileRef.current === syncKey) return;
     syncedProfileRef.current = syncKey;
-    void syncClubReadingProfile(userId, profile).catch(() => {
+    void syncClubReadingProfile(userId, readingProfile).catch(() => {
       if (syncedProfileRef.current === syncKey) syncedProfileRef.current = "";
       setSyncError("Não foi possível sincronizar seu perfil de leitura com os clubes.");
     });
   }, [
     cloudReady,
-    displayName,
+    profile,
     settings.dailyGoal,
     state.books,
     state.readingSessions,
@@ -379,7 +365,14 @@ function createWordtrailState() {
     setSettings: updateSettings,
     ready,
     authReady,
-    user: userId ? { id: userId, email: userEmail } : null,
+    user,
+    updateProfile: async (changes: Pick<AccountProfile, "displayName" | "pronouns">) => {
+      if (!supabase || !user) throw new Error("Entre para editar seu perfil.");
+      const {error} = await supabase.auth.updateUser({data: {
+        display_name: changes.displayName.trim(), pronouns: changes.pronouns.trim(),
+      }});
+      if (error) throw error;
+    },
     configured: Boolean(supabase),
     signIn: async () => {
       if (!supabase) return;
@@ -390,7 +383,8 @@ function createWordtrailState() {
     },
     signOut: async () => {
       if (!supabase) return;
-      await supabase.auth.signOut();
+      const {error} = await supabase.auth.signOut();
+      if (error) throw error;
     },
     cloudReady,
     syncError,
@@ -402,7 +396,7 @@ function createWordtrailState() {
     dueWords,
     nextReviewAt,
     userId,
-    displayName,
+    profile,
   };
 }
 

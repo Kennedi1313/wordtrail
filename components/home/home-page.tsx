@@ -81,13 +81,11 @@ export function HomePage() {
     <>
       <section className="page-intro">
         <span className="eyebrow">SEU DIÁRIO DE LEITURA</span>
-        <h1>Oi, que bom te ver por aqui</h1>
       </section>
       <section className="home-grid">
         <StartCard
-          eyebrow="UM PASSINHO DE CADA VEZ"
           title="Pronta pra começar a leitura?"
-          description="Inicie uma sessão, leia no seu ritmo e pesquise palavras sem perder o fio."
+          description="Inicie uma sessão, leia, faça anotações e pesquise palavras."
           action={
             <Link className="button" href="/reading">
               Começar uma leitura
@@ -134,7 +132,6 @@ export function HomePage() {
           <div className="section-heading">
             <div>
               <h2>Palavras que mais aparecem</h2>
-              <p>As suas descobertas</p>
             </div>
             <Link className="text-button" href="/vocabulary">
               Ver tudo
@@ -169,8 +166,7 @@ export function HomePage() {
         <div>
           <div className="section-heading">
             <div>
-              <h2>Seu caminho recente</h2>
-              <p>Pequenas conquistas do dia a dia</p>
+              <h2>Sua atividade recente</h2>
             </div>
           </div>
           <div className="panel">
